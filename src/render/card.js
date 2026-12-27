@@ -32,7 +32,7 @@ float sheet(vec2 p,out float tape){float w=.028*(noise(vec2(p.y*3.,2.))-.5)+.02*
   float pap=step(-uCard.x*.5-1.15,p.x)*step(p.x,-.35)*step(abs(p.y),uCard.y*.5+.42);return max(tape*step(p.x,0.),pap)*step(p.x,0.);}
 vec3 front(vec2 p,float tape){vec3 c=mix(vec3(.60,.60,.592)*(1.+.05*(fbm(p*2.2)-.5)+.03*grain(p*.7)),vec3(.70,.695,.665)*(1.+.10*(noise(vec2(p.x*3.,p.y*42.))-.5)+.05*(noise(vec2(p.x*9.,p.y*90.))-.5)),tape);float m=mist(p).x;return mix(c,uYours*.97,m*.94);}
 void main(){
-  vec2 h=uCard.xy*.5,l=vec2(dot(turn(vec2(1.,0.)),vec2(.62,-.66)),dot(turn(vec2(0.,1.)),vec2(.62,-.66)));float d=box(q,h,.10),s=.50*smoothstep(.42,-.30,box(q-l*.22,h,.1));
+  vec2 h=uCard.xy*.5,l=vec2(dot(turn(vec2(1.,0.)),-uTo),dot(turn(vec2(0.,1.)),-uTo));float d=box(q,h,.10),s=.50*smoothstep(.42,-.30,box(q-l*.22,h,.1));
   float a=smoothstep(uPx,-uPx,d);vec3 c=vec3(0.);vec4 k=card(q);c=k.rgb*(1.-.10*smoothstep(-.06,.0,d));
   // wet paint mirrors the window until it is dry
   if(k.w>.001){vec2 g=vec2(noise(q*9.)-.5,noise(q*9.+17.)-.5)*.10;vec3 r=normalize(vec3((turn(q)-vec2(-1.2,1.))*.075+g*.25,1.));c+=k.w*(.045*window(r,.10)+.012);}
@@ -49,11 +49,11 @@ void main(){
     // the roll: seen from above, its near side is the back of the sheet
     float E=D+R*1.15;if(uCover.y>.002&&abs(E)<R){float ph=asin(clamp(E/R,-1.,1.));vec2 base=q-dir*D;
       vec2 up=base+dir*(R*(3.14159-ph)-R*1.15);up=base+dir*(-(-1.15*R)+0.)*0.+dir*(R*(1.5708-ph));float t3,in3=sheet(up,t3);
-      if(in3>.5){float z=cos(ph);vec2 n2=turn(dir)*sin(ph);float lit=clamp(.62+.55*dot(normalize(vec3(n2,z)),normalize(vec3(-.62,.66,1.05))),0.,1.3);c=mix(vec3(.66,.66,.652)*(1.+.04*grain(up)),vec3(.74,.735,.70),t3)*lit;a=1.;cov=1.;}
+      if(in3>.5){float z=cos(ph);vec2 n2=turn(dir)*sin(ph);float lit=clamp(.62+.55*dot(normalize(vec3(n2,z)),normalize(vec3(uTo,1.05))),0.,1.3);c=mix(vec3(.66,.66,.652)*(1.+.04*grain(up)),vec3(.74,.735,.70),t3)*lit;a=1.;cov=1.;}
     }
   }
   if(cov<.5&&a<.002){o=vec4(0.,0.,0.,s);return;}
-  c*=mix(1.03+.012*dot(x-uView.xy,vec2(-.62,.66))*cov,1.,uFlat);
+  c*=mix(1.03+.012*dot(x-uView.xy,uTo)*cov,1.,uFlat);
   o=vec4((screen(c*fall(x))+(hash(gl_FragCoord.xy+fract(uT))-.5)/255.)*a,a+(1.-a)*s);
 }`
 

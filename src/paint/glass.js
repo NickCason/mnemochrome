@@ -86,7 +86,7 @@ const WIPE = HEAD + `uniform vec4 uP;void main(){vec2 x=(vUv-.5)*uSize;float d=d
 const GATHER = HEAD + `uniform vec4 uTrueA,uTrueB;uniform vec3 uG;void main(){vec2 x=(vUv-.5)*uSize;float r=length(x);vec2 q=x*(1.+uG.x);float c=cos(uG.y*exp(-r*.35)),s=sin(uG.y*exp(-r*.35));q=vec2(c*q.x-s*q.y,s*q.x+c*q.y);
   vec2 u=q/uSize+.5;vec4 a0=vec4(0.),b0=vec4(0.);for(int i=0;i<4;i++){float k=float(i)*1.5708+r;vec2 o=vec2(cos(k),sin(k))*.05/uSize;a0+=textureLod(uA,u+o,0.)*.25;b0+=textureLod(uB,u+o,0.)*.25;}
   float in_=step(max(abs(u.x-.5),abs(u.y-.5)),.5),h=thick(a0,b0)*in_;a=mix(a0*in_,uTrueA*h,uG.z);b=vec4(mix(b0.xyz*in_,uTrueB.xyz*h,uG.z),0.);}`
-const TIDY = HEAD + RIM + `uniform float uKeep,uFront,uEdge;void main(){vec2 x=(vUv-.5)*uSize;float k=max(abs(x.x),abs(x.y))-uRim>-uEdge*(.7+.6*noise(x*5.))&&x.x+.5*noise(x.yy*vec2(3.,1.))<uFront?uKeep:1.;a=texelFetch(uA,ivec2(gl_FragCoord.xy),0)*k;b=texelFetch(uB,ivec2(gl_FragCoord.xy),0)*k;}`
+const TIDY = HEAD + RIM + `uniform float uKeep,uEdge;void main(){vec2 x=(vUv-.5)*uSize;float d=max(abs(x.x),abs(x.y))-uRim,k=uEdge>0.?(d<0.&&d>-uEdge*(.7+.6*noise(x*5.))?uKeep:1.):d>0.?uKeep:1.;a=texelFetch(uA,ivec2(gl_FragCoord.xy),0)*k;b=texelFetch(uB,ivec2(gl_FragCoord.xy),0)*k;}`
 // The glass is lifted: what hangs over its edge tears off there. That part stays on the table, and moves a little away from the edge, by whole cells, so nothing of it gets lost.
 const TORN = `uniform float uRim;uniform int uGo;bool from(out ivec2 u){vec2 x=(vUv-.5)*uSize,q=abs(x)-uRim;ivec2 p=ivec2(gl_FragCoord.xy),d=ivec2(q.x>0.?(x.x>0.?1:-1):0,q.y>0.?(x.y>0.?1:-1):0);u=p-d*uGo;if(d==ivec2(0))return true;vec2 c=uSize/vec2(textureSize(TEX,0)),y=abs((vec2(u)+.5)*c-uSize*.5)-uRim;return (d.x==0||y.x>0.)&&(d.y==0||y.y>0.);}
 `
@@ -208,8 +208,8 @@ export class Glass {
   half(part = 0.5) { const [a, b] = this.sums, { F } = this; if (!a || !b) return 0; const c = Array(F).fill(0); for (let j = 0, i = 0; j < F; j++) for (let k = 0; k < F; k++, i += 4) if (max(abs(k + 0.5 - F / 2), abs(j + 0.5 - F / 2)) < this.rim / FIELD) for (let n = 0; n < 7; n++) c[k] += n < 4 ? a[i + n] : b[i + n - 4]; const all = c.reduce((p, q) => p + q, 0); let s = 0; for (let k = 0; k < F; k++) { if (s + c[k] >= all * part) return (k + (all * part - s) / (c[k] || 1) - F / 2) * FIELD; s += c[k] } return 0 }
   /** The glass is lifted off the table: what hangs over its edge stays behind, with a gap between the two. */
   tear() { if (!this.hangs && !this.off.some((x) => x > 1e-3)) return false; this.hangs = false; const S = { uRim: this.rim, uGo: round(0.3 * this.fine) }; this._pass('tear', S); if (this.fresh) { this._top('tearTop', S); this.fresh = [0, 0, this.W, this.W] } this.moved = max(this.moved, 30); this._live([0, 0, this.W, this.W]); return true }
-  /** Takes away a little of what has fallen off the glass; keep: how much of it is left after this moment; front: only as far as the cloth has come; edge: how much of the glass along its edge is wiped too. */
-  tidy(keep, front = 99, edge = 0) { this._pass('tidy', { uRim: this.rim, uKeep: keep, uFront: front, uEdge: edge }) }
+  /** Takes away a little of what has fallen off the glass; keep: how much of it is left after this moment. Or, with an edge: of what lies on the glass that close to its edge. */
+  tidy(keep, edge = 0) { this._pass('tidy', { uRim: this.rim, uKeep: keep, uEdge: edge }) }
   /** Draws what lies in the circle to its middle, turning, and up into the cup; keep: how much of it is left after this moment. */
   suck(x, y, r, inward, turn, keep) { if (this.fresh) this._top('fade', { uMulA: [0.8, 0.8, 0.8, 0.8], uMulB: [0.8, 0.8, 0.8, 0.8], uC: [x, y, r] }); this._pass('suck', { uC: [x, y, r], uG: [inward, turn, keep] }, this._box(x, y, r + 0.02)) }
   /** All of it grows less by the same share. */

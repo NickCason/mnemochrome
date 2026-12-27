@@ -20,6 +20,8 @@ export class Sound {
     if (!this.c) return; const { c } = this, t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(low * 1.7, t); o.frequency.exponentialRampToValueAtTime(low, t + 0.05); g.gain.setValueAtTime(much, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.16); o.connect(g).connect(this.out); o.start(t); o.stop(t + 0.2)
     if (tick) for (const [f, l] of [[2380, 0.09], [3910, 0.05], [6240, 0.03]]) { const p = c.createOscillator(), h = c.createGain(); p.frequency.value = f * (0.99 + random() * 0.02); h.gain.setValueAtTime(much * tick * 0.35, t); h.gain.exponentialRampToValueAtTime(0.0006, t + l); p.connect(h).connect(this.out); p.start(t); p.stop(t + l + 0.02) }
   }
+  /** Steel is put down on wood, and another piece picked up. */
+  clink(big) { this.knock(0.2, big ? 210 : 260, 0.7) }
   /** The palette goes through the air. */
   whoosh(long = 0.8) { if (!this.c) return; const { c } = this, t = c.currentTime, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; b.type = 'bandpass'; b.Q.value = 0.8; b.frequency.setValueAtTime(260, t); b.frequency.linearRampToValueAtTime(720, t + long * 0.5); b.frequency.linearRampToValueAtTime(240, t + long); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.22, t + long * 0.45); g.gain.linearRampToValueAtTime(0, t + long); s.connect(b).connect(g).connect(this.out); s.start(t, random()); s.stop(t + long + 0.05) }
   /** Two tones, one for each half. steps: how far apart the two colors are; where there is no seam they are one and the same. */

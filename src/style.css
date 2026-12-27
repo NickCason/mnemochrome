@@ -1,6 +1,6 @@
 @font-face { font-family: Archivo; src: url('/font/archivo.woff2') format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: block; }
 * { box-sizing: border-box; margin: 0; }
-html, body { height: 100%; overflow: hidden; background: #949494; color: #0c0c0c; font: 450 clamp(16px, 1.05vw + 0.4rem, 21px)/1.42 Archivo, sans-serif; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
+html, body { height: 100%; overflow: hidden; background: #150e0a; color: #0c0c0c; font: 450 clamp(16px, 1.05vw + 0.4rem, 21px)/1.42 Archivo, sans-serif; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
 #gl { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; outline: none; }
 #words { position: absolute; left: var(--x); top: var(--y); width: var(--w); pointer-events: none; }
 #words > * { transition: opacity 0.35s; }
@@ -49,5 +49,39 @@ button[hidden] { display: none; }
 #lights button[aria-pressed='true'] { background: #fffdf4; }
 .tall #lights { position: fixed; left: 0; right: 0; top: calc(var(--m) + 50px); margin: 0; justify-content: center; }
 .tall #lights button { font-size: 14px; min-height: 40px; }
-#words, #snd { transition: color 0.6s; }
-[data-light='candle'] #words, [data-light='candle'] #snd { color: #ffeedd; }
+#words, #snd { transition: color 0.6s; color: #f4ead9; }
+.room #words, .room #snd { text-shadow: 0 1px 3px #0008, 0 2px 22px #000a; }
+.plain #words, .plain #snd { color: #0c0c0c; }
+[data-light='candle'] #words, [data-light='candle'] #snd { color: #ffe9cf; }
+/* buttons with a picture: a torn piece of paper, a drawing in ink, a word */
+#acts:has(.pic + .pic) { display: grid; grid-template-columns: repeat(2, min(6.6em, calc(var(--u) * 1.72))); gap: 9px; width: auto; }
+.pic { display: grid; justify-items: center; align-content: center; gap: 1px; padding: 0.5em 0.4em 0.45em; font-size: 0.92em; line-height: 1.15; }
+button.main.pic { font-size: 0.92em; background: #fffdf4; }
+.pic svg { width: 3.3em; height: 2.75em; fill: #1c1712; overflow: visible; display: block; }
+.pic .line { fill: none; stroke: #1c1712; stroke-width: 2.1; stroke-linecap: round; }
+.pic .pale { fill: #1c17125e; }
+.pic .glass { fill: #1c171214; stroke: #1c1712; stroke-width: 2; stroke-linejoin: round; }
+.pic .far { opacity: 0; }
+.pic .turn { transform: perspective(60px) rotateY(-38deg); transform-origin: 24px 20px; }
+.pic .paper { fill: #fffdf4; stroke: #1c1712; stroke-width: 1.8; stroke-linejoin: round; }
+.pic .smear { fill: #1c171276; }
+#acts > .pic:only-child { grid-auto-flow: column; align-items: center; gap: 0.5em; padding: 0.4em 1.2em 0.45em 0.7em; font-size: 1.16em; }
+.tall #acts:has(.pic + .pic) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; width: var(--w); justify-content: stretch; }
+.tall .pic, .tall button.main.pic { grid-auto-flow: column; white-space: nowrap; justify-content: center; align-items: center; gap: 4px; padding: 0.3em 0.3em 0.35em; font-size: clamp(12.500px, 3.500vw, 17px); min-height: 46px; }
+.tall .pic svg { width: 2.2em; height: 1.85em; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .pic:not(:disabled):hover .turn { animation: p-turn 0.9s ease-in-out both; } .pic:not(:disabled):hover .far { animation: p-far 0.9s step-end both; }
+  .pic:not(:disabled):hover .in .a { animation: p-a 0.8s ease-in both; } .pic:not(:disabled):hover .in .b { animation: p-b 0.8s ease-in both; } .pic:not(:disabled):hover .in .c { animation: p-c 0.8s ease-in both; } .pic:not(:disabled):hover .in .d { animation: p-d 0.8s ease-in both; }
+  .pic:not(:disabled):hover .off { animation: p-off 0.9s ease-in both; } .pic:not(:disabled):hover .drop { animation: p-drop 0.8s ease-in both; transform-origin: 26px 14px; } .pic:not(:disabled):hover .cloth { animation: p-cloth 0.9s ease-in-out both; } .pic:not(:disabled):hover .smear { animation: p-smear 0.9s linear both; } .pic:not(:disabled):hover .mist circle { animation: p-mist 0.5s ease-out infinite; } .pic:not(:disabled):hover .mist circle:nth-child(2n) { animation-delay: 0.17s; } .pic:not(:disabled):hover .mist circle:nth-child(3n) { animation-delay: 0.31s; }
+}
+@keyframes p-turn { 0% { transform: perspective(60px) rotateY(0deg); } 100% { transform: perspective(60px) rotateY(-180deg); } }
+@keyframes p-far { 0% { opacity: 0; } 50% { opacity: 1; } 100% { opacity: 1; } }
+@keyframes p-a { 70% { opacity: 1; } 100% { transform: translate(15px, 9.500px); opacity: 0; } }
+@keyframes p-b { 70% { opacity: 1; } 100% { transform: translate(-15px, 9.500px); opacity: 0; } }
+@keyframes p-c { 70% { opacity: 1; } 100% { transform: translate(15px, -9.500px); opacity: 0; } }
+@keyframes p-d { 70% { opacity: 1; } 100% { transform: translate(-15px, -9.500px); opacity: 0; } }
+@keyframes p-off { 100% { transform: translateX(-22px); opacity: 0; } }
+@keyframes p-drop { 100% { transform: translateY(-7px) scale(0.1); opacity: 0; } }
+@keyframes p-cloth { 100% { transform: translate(18px, 11px); } }
+@keyframes p-smear { 0% { clip-path: inset(0 0 0 0); } 100% { clip-path: inset(0 0 0 100%); } }
+@keyframes p-mist { 0% { transform: translateX(-5px); opacity: 0; } 50% { opacity: 1; } 100% { transform: translateX(3px); opacity: 0; } }

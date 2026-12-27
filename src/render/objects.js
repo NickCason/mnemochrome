@@ -9,16 +9,17 @@ uniform vec4 uAt;in vec2 q,x;out vec4 o;uniform float uLift;                    
 vec3 turn(vec3 n){return vec3(mat2(uAt.z,uAt.w,-uAt.w,uAt.z)*n.xy,n.z);}
 /** What a shiny thing sees in the direction r: the window, the room behind it, and further down the table. */
 float room(vec3 r,float soft){
-  float up=smoothstep(-.10,.22,r.z),wall=.20+.30*smoothstep(-1.,1.,dot(r.xy,vec2(-.62,.66)))-.14*smoothstep(.55,.95,r.z);
+  float up=smoothstep(-.10,.22,r.z),wall=(.20+.30*smoothstep(-1.,1.,dot(r.xy,uTo))-.14*smoothstep(.55,.95,r.z))*mix(.62,1.,step(.2,uWood));
   float w=window(r,.03+soft)*6.5/(1.+soft*6.),w2=smoothstep(.30+soft,.12-soft*.2,abs(dot(r.xy,vec2(.70,-.55))-.62))*.55*smoothstep(-.1,.4,r.z);
-  return mix(.23*(1.-.5*smoothstep(.0,-.7,r.z)),wall+w+w2,up);}
+  return mix(uWood*.77*(1.-.5*smoothstep(.0,-.7,r.z)),wall+w+w2,up);}
 /** Metal: n in the thing's own directions. */
 vec3 metal(vec3 n,vec3 tint,float soft){n=turn(n);vec3 r=reflect(vec3(0.,0.,-1.),n);float f=pow(1.-max(n.z,0.),5.);return mix(tint,vec3(1.),f*.8)*room(r,soft);}
 /** Paper, wood, lacquer: matt, with a shine. */
-vec3 matt(vec3 n,vec3 c,float shine,float soft){n=turn(n);float l=max(0.,dot(n,normalize(vec3(-.62,.66,1.05))))/.756;vec3 r=reflect(vec3(0.,0.,-1.),n);return c*mix(.42,1.,l)*mix(.72,1.,n.z)+shine*(.04+.5*pow(1.-max(n.z,0.),4.))*room(r,soft);}
+vec3 matt(vec3 n,vec3 c,float shine,float soft){n=turn(n);float l=max(0.,dot(n,normalize(vec3(uTo,1.05))))/.756;vec3 r=reflect(vec3(0.,0.,-1.),n);return c*mix(.42,1.,l)*mix(.72,1.,n.z)+shine*(.04+.5*pow(1.-max(n.z,0.),4.))*room(r,soft);}
 /** A shadow for a shape at distance d(shifted): the higher it is held, the softer. */
 float shade(float d,float soft){return .46*smoothstep(soft,-soft*.8,d);}
-vec4 lay(vec3 c,float a,float s){return vec4(screen(c)*a,a+(1.-a)*s);}
+uniform vec4 uOver;                    // the glass that turns over it: cosine and sine, how high its middle is, half its size (0: it lies on the table)
+vec4 lay(vec3 c,float a,float s){if(uOver.w>0.&&uLift<.5){float E=38.,k=(E-uOver.z)*uOver.x+x.x*uOver.y,u=x.x*(E-uOver.z)/(abs(k)<.8?(k<0.?-.8:.8):k),v=x.y*(E-uOver.z-u*uOver.y)/E;if(max(abs(u),abs(v))<uOver.w)return vec4(0.);}return vec4(screen(c)*a,a+(1.-a)*s);}
 `
 // ---------------------------------------------------------------- a tube of paint: nozzle at 0, the fold at the far end
 export const TUBE_F = `${LIGHT}uniform sampler2D uLabel;uniform vec4 uTube,uCell;uniform vec3 uColour,uFaceT,uMidT,uFlopT,uSparkT;      // tube: how full, which label, how hard it is pressed, how much it is looked at
@@ -34,7 +35,7 @@ float surface(vec2 p,float full,float press){
   if(p.x>6.26)z=.075+.030*step(6.50,p.x)+.012*sin(p.y*60.)*step(6.30,p.x)*step(p.x,6.46);
   return z;}
 void main(){
-  float full=uTube.x,press=uTube.z,d=side(q,full),e=.012;vec2 sh=mat2(uAt.z,-uAt.w,uAt.w,uAt.z)*vec2(.62,-.66);float reach=.16+uLift*.75;
+  float full=uTube.x,press=uTube.z,d=side(q,full),e=.012;vec2 sh=mat2(uAt.z,-uAt.w,uAt.w,uAt.z)*(-uTo);float reach=.16+uLift*.75;
   float s=max(shade(length(max(vec2(abs(q.y-sh.y*reach)-half_(clamp(q.x-sh.x*reach,.5,6.6),full)+.12,abs(q.x-sh.x*reach-3.45)-3.15),0.))-.12,.22+uLift*.30),.30*smoothstep(.10,-.05,d)*(1.-smoothstep(.0,.5,uLift)));
   float a=smoothstep(uPx,-uPx,d);if(a<.002){o=vec4(0.,0.,0.,s);return;}
   float z=surface(q,full,press);vec2 g=vec2(surface(q+vec2(e,0.),full,press)-surface(q-vec2(e,0.),full,press),surface(q+vec2(0.,e),full,press)-surface(q-vec2(0.,e),full,press))/(2.*e);
@@ -55,7 +56,7 @@ float blade(vec2 p){float s=(p.x+1.62)/3.1,w=.56*pow(clamp(s*1.9,0.,1.),.62)*mix
 float rod(float s){return s<2.62?.10:s<3.15?mix(.20,.25,smoothstep(2.62,2.8,s)):s<9.6?.27+.13*sin(clamp((s-3.15)/3.4,0.,1.)*3.14159)*.55+.10*smoothstep(5.6,8.6,s)-.03*smoothstep(3.6,3.15,s):.37*sqrt(max(0.,1.-pow((s-9.6)/.37,2.)));}
 float all_(vec2 p){float b=p.x<1.6?blade(p):9.,r=p.x>1.1?abs(p.y)-rod(p.x):9.;return max(min(b,r),p.x-9.97);}
 void main(){
-  float d=all_(q);vec2 sh=mat2(uAt.z,-uAt.w,uAt.w,uAt.z)*vec2(.62,-.66);float lift=uLift*.5+.10+.75*smoothstep(1.,3.,q.x),s;{vec2 k=q-sh*lift;s=shade(min(blade(vec2(min(k.x,1.5),k.y))+max(0.,k.x-1.5),length(vec2(k.x-clamp(k.x,1.2,9.6),k.y))-.10-.20*smoothstep(2.4,3.2,k.x)),.10+lift*.42);}
+  float d=all_(q);vec2 sh=mat2(uAt.z,-uAt.w,uAt.w,uAt.z)*(-uTo);float lift=uLift*.5+.10+.75*smoothstep(1.,3.,q.x),s;{vec2 k=q-sh*lift;s=shade(min(blade(vec2(min(k.x,1.5),k.y))+max(0.,k.x-1.5),length(vec2(k.x-clamp(k.x,1.2,9.6),k.y))-.10-.20*smoothstep(2.4,3.2,k.x)),.10+lift*.42);}
   float a=smoothstep(uPx,-uPx,d);if(a<.002){o=vec4(0.,0.,0.,s);return;}
   vec3 c;
   if(q.x<1.75){
@@ -77,7 +78,7 @@ export const SCRAPER_F = `${LIGHT}uniform vec2 uBend;
 float blade(vec2 p){float w=mix(1.90,.40,smoothstep(.10,2.40,p.x));return max(abs(p.y)-w,max(-p.x-.10,p.x-2.5))*.9;}
 float grip(float s){return .50+.10*sin(clamp((s-2.2)/5.6,0.,1.)*3.14159)+.07*smoothstep(5.6,7.6,s)-.05*smoothstep(3.2,2.3,s);}
 float wood(vec2 p){float w=grip(p.x),e=max(0.,p.x-7.3);return max(abs(p.y)-w*sqrt(max(0.,1.-e*e/.36)),max(2.2-p.x,p.x-7.9));}
-void main(){float b=blade(q),h=wood(q),d=min(b,h);vec2 sh=mat2(uAt.z,-uAt.w,uAt.w,uAt.z)*vec2(.62,-.66);float lift=uLift*.5+.08+.60*smoothstep(1.,3.,q.x),s;{vec2 k=q-sh*lift;s=shade(min(blade(k),wood(k)),.10+lift*.42);}
+void main(){float b=blade(q),h=wood(q),d=min(b,h);vec2 sh=mat2(uAt.z,-uAt.w,uAt.w,uAt.z)*(-uTo);float lift=uLift*.5+.08+.60*smoothstep(1.,3.,q.x),s;{vec2 k=q-sh*lift;s=shade(min(blade(k),wood(k)),.10+lift*.42);}
   float a=smoothstep(uPx,-uPx,d);if(a<.002){o=vec4(0.,0.,0.,s);return;}vec3 c;
   if(h>0.){vec3 n=normalize(vec3(.10-.12*uBend.x-.13*q.x,.10*q.y+.16,1.));float br=noise(vec2(q.x*3.,q.y*80.))-.5;n=normalize(n+vec3(0.,br*.014,0.));c=metal(n,vec3(.80,.81,.82),.05);c*=1.-.28*smoothstep(-.05,.0,d);c+=.55*smoothstep(-.02,.03,-q.x-.02);c*=1.-.35*smoothstep(.22,.0,h);}
   else{float r=grip(q.x),t=clamp(q.y/r,-1.,1.);vec3 n=normalize(vec3(.05,t*.9,sqrt(max(1.-t*t*.8,.05))));vec2 w=vec2(q.x*.55,asin(t)*.42+3.);float g=fbm(w*vec2(1.,9.)+3.),ring=.5+.5*sin((g*3.2+w.y*7.)*6.);vec3 wd=mix(vec3(.235,.105,.050),vec3(.42,.215,.105),.55*g+.35*ring);wd*=1.-.25*smoothstep(.62,.80,noise(vec2(q.x*2.2,q.y*60.)));c=matt(n,wd,2.4,.05);
@@ -91,7 +92,7 @@ float rod(float s){return s<.55?mix(.07,.17,s/.55):s<.62?.215:s<1.35?mix(.25,.33
 const vec2 CUP=vec2(2.45,0.);
 float all_(vec2 p){float r=max(abs(p.y)-rod(p.x),max(-p.x,p.x-9.33));return min(r,length(p-CUP)-1.0);}
 void main(){
-  float d=all_(q);vec2 sh=mat2(uAt.z,-uAt.w,uAt.w,uAt.z)*vec2(.62,-.66);float lift=.5+uLift*.8,s;{vec2 k=q-sh*lift;s=shade(min(length(vec2(k.x-clamp(k.x,.4,9.),k.y))-.30,length(k-CUP)-1.0),.22+lift*.35);}
+  float d=all_(q);vec2 sh=mat2(uAt.z,-uAt.w,uAt.w,uAt.z)*(-uTo);float lift=.5+uLift*.8,s;{vec2 k=q-sh*lift;s=shade(min(length(vec2(k.x-clamp(k.x,.4,9.),k.y))-.30,length(k-CUP)-1.0),.22+lift*.35);}
   float a=smoothstep(uPx,-uPx,d);if(a<.002){o=vec4(0.,0.,0.,s);return;}
   float r=rod(q.x),t=clamp(q.y/r,-1.,1.),dr=clamp((rod(q.x+.012)-rod(q.x-.012))/.024,-2.,2.);vec3 n=normalize(vec3(-dr,t,sqrt(max(1.-t*t,.0))+.02)),c;
   if(q.x>5.5&&q.x<8.3)n=normalize(n+vec3(.16*sin(q.x*96.),0.,0.)*smoothstep(5.5,5.6,q.x)*smoothstep(8.3,8.2,q.x));

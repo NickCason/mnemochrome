@@ -1,14 +1,14 @@
 // The table seen from above, in the light of a window at the upper left. Lengths in centimetres, x to the right, y up. Whatever lies flat shows its colour exactly as it was mixed; only what is furrowed glints.
 export const COMMON = `
 uniform vec4 uView;                 // the middle of the picture, and how much of the table it shows
-uniform vec3 uLamp;uniform float uDim;   // lamp: how a white sheet looks in the light that is on; dim: how dark it grows away from the light
+uniform vec3 uLamp;uniform vec4 uFrom;uniform vec2 uTo;uniform float uFar,uWood;   // lamp: how a white sheet looks in the light that is on; to: the way to the light; from: where a near one stands, and how much one notices it; far: how far that is from the middle; wood: how bright the table is
 uniform float uT,uPx;uniform vec2 uLean;   // lean: how far one has leaned over; what shines moves with it
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
 float fbm(vec2 p){float s=0.,a=.5;mat2 m=mat2(.8,.6,-.6,.8);for(int i=0;i<4;i++){s+=a*noise(p);p=m*p*2.03;a*=.5;}return s;}
 float box(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
 // the window as something shiny sees it: four panes with a cross between them, and the bright wall beside it
-float window(vec3 r,float soft){vec2 q=r.xy/max(r.z+1.,.05)*2.-vec2(-.62,.66)+uLean*.55;q=mat2(.97,.24,-.24,.97)*q;vec2 h=vec2(.27,.36);float e=soft+.012,o=smoothstep(e,-e,max(abs(q.x)-h.x,abs(q.y)-h.y));
+float window(vec3 r,float soft){vec2 q=r.xy/max(r.z+1.,.05)*2.-uTo+uLean*.55;q=mat2(.97,.24,-.24,.97)*q;vec2 h=vec2(.27,.36);float e=soft+.012,o=smoothstep(e,-e,max(abs(q.x)-h.x,abs(q.y)-h.y));
   o*=1.-.92*max(smoothstep(e+.014,-e+.014,abs(q.x)),smoothstep(e+.014,-e+.014,abs(q.y+.07)))*smoothstep(.30,.0,soft);return o;}
 float around(vec3 r){vec2 k=r.xy+uLean*.3;return .10*smoothstep(-.4,1.2,dot(k,vec2(-.6,.7)))+.05*smoothstep(.2,1.,length(k))+.34*smoothstep(.20,.02,abs(dot(k,vec2(.74,-.52))-.58))*smoothstep(1.,.2,abs(dot(k,vec2(.52,.74))));}
 /** What flakes in a coat mirror, lying in it like tiny panes. face, mid, flop: their colour towards the light, beside it and away from it; spark: how finely and how coarsely they glitter, how gently the light spreads over them. */
@@ -17,7 +17,7 @@ float lobe(float a,float soft){return mix(.15+1.75*exp(-a*a*2.3)+.22*exp(-a*a*.5
 vec3 path(Gleam g,float a){float t=min(1.,a*.7),s=1.-t;return g.face*s*s+g.mid*2.*s*t+g.flop*t*t;}
 /** n: how the surface lies; p: the place, for every flake lies a little differently; stir: changes where the coat is moved, and then they lie differently. */
 vec3 flakes(Gleam g,vec3 n,vec2 p,float stir){
-  vec3 r=reflect(vec3(0.,0.,-1.),n);vec2 q=r.xy/max(r.z+1.,.05)*2.-vec2(-.62,.66)+uLean*.55;float soft=g.spark.z,cloud=soft>.6?(fbm(vec2(p.x*.16+p.y*.10,p.y*.42-p.x*.20)+3.)-.47)*.30*(soft-.6)*2.5:0.;
+  vec3 r=reflect(vec3(0.,0.,-1.),n);vec2 q=r.xy/max(r.z+1.,.05)*2.-uTo+uLean*.55;float soft=g.spark.z,cloud=soft>.6?(fbm(vec2(p.x*.16+p.y*.10,p.y*.42-p.x*.20)+3.)-.47)*.30*(soft-.6)*2.5:0.;
   // the fine ones, too small to be told apart: each lies a little differently, so the coat has a grain, and only where the light just gets lost
   vec3 c=vec3(0.);float k=1./max(.0125,uPx*1.9);for(int i=0;i<2;i++){vec2 e=floor(p*k*(i==0?1.:.61)+float(i)*5.3);float a=length(q+(vec2(hash(e+3.1),hash(e+9.7))-.5)*1.5*g.spark.x)+cloud;c+=.5*path(g,max(a,0.))*lobe(a,soft);}
   // the coarse ones, six-sided, each with a flash of its own
@@ -25,7 +25,7 @@ vec3 flakes(Gleam g,vec3 n,vec2 p,float stir){
       float size=mix(.17,.36,hash(e+8.8)),d=max(f.x*.866+f.y*.5,f.y)-size,s=uPx*(9.5+w*3.1),in_=smoothstep(s,-s,d)*step(h,.35+.55*g.spark.y);if(in_>0.){vec2 t=(vec2(hash(e+2.9+stir),hash(e+7.1+stir))-.5)*2.3;float a=length(q+t);
         vec3 hue=.78+.34*cos(6.2832*(hash(e+4.4)+a*.35+vec3(0.,.33,.67))),m=mix(path(g,.3),vec3(dot(path(g,.3),vec3(.33))),.35)*2.2;c=mix(c,m*hue*(.16+.75*exp(-a*a*2.6)+9.*exp(-a*a*46.)),in_*min(1.,g.spark.y*1.3));}}}
   return c;}
-float fall(vec2 p){return 1.-uDim*.86*smoothstep(2.,15.,length(p-uView.xy-vec2(-.5,1.5)));}
+float fall(vec2 p){float r=uFar/length(vec3(p-uFrom.xy,uFrom.z));return mix(1.,min(r*r*r,1.8),uFrom.w);}
 vec3 screen(vec3 c){c=max(c,0.)*uLamp;c=mix(c,1.-exp(-(c-.8)*1.2)*.2,step(.8,c)*smoothstep(1.,1.6,max(c.r,max(c.g,c.b))));return mix(c*12.92,1.055*pow(max(c,1e-5),vec3(.4166667))-.055,step(.0031308,c));}
 `
 export const FULL = `uniform vec4 uView;out vec2 x;out vec2 vUv;void main(){vUv=vec2(gl_VertexID&1,gl_VertexID>>1);x=uView.xy+(vUv-.5)*uView.zw;gl_Position=vec4(vUv*2.-1.,0.,1.);}`
@@ -52,10 +52,12 @@ vec3 coat(vec4 a,vec4 b,float g,out float hides,out Gleam m){
 const PLACE_ = `uniform vec4 uGlass,uFlip;in vec2 x,vUv;out vec4 o;                       // flip: cosine and sine of how far the palette is turned over, how high its middle is held, how high the eye is over the table
 /** Which place of the palette one sees where the table has the place p, in the palette's own directions; w: how much smaller it looks there across the axis it turns round. */
 vec3 onto(vec2 p){float k=uFlip.w*uFlip.x+p.x*uFlip.y;if(abs(k)<.02*uFlip.w)k=k<0.?-.02*uFlip.w:.02*uFlip.w;float u=p.x*(uFlip.w-uFlip.z)/k,z=uFlip.w-uFlip.z-u*uFlip.y;return vec3(u,p.y*z/uFlip.w,max(abs(uFlip.x),.02));}
-float shadow(vec2 g,float d){float up=uFlip.z,s=1.5+up*.7;vec2 q=g-vec2(.42,-.46)*(1.+up*.5),b=vec2(uGlass.z*max(abs(uFlip.x),.04),uGlass.w);return 1.-.42*(1.-.45*smoothstep(0.,6.,up))*smoothstep(s,-.4-up*.4,box(q,b,min(.5,b.x)))*(up>.01?1.:smoothstep(-.02,.05,d)*exp(-max(d,0.)*1.5));}     // of the palette on the table
+/** The side of the slab that rises while it turns: where one looks into it, x is how deep (0 at the face one sees, 1 at the other), y how far along, z whether one sees it at all. */
+vec3 side(vec2 p){float c=uFlip.x,s=uFlip.y,R=uGlass.z;if(s<.002)return vec3(0.);float w=(uFlip.w*R*c-p.x*(uFlip.w-uFlip.z-R*s))/(uFlip.w*s-p.x*c),z=uFlip.z+R*s+w*c,y=p.y*(uFlip.w-z)/uFlip.w;w*=c>0.?-1.:1.;return vec3(w/.92,y,step(0.,w)*step(w,.92)*smoothstep(R-.02,R-.10,abs(y)));}
+float shadow(vec2 g,float d){float up=uFlip.z,s=1.5+up*.7;vec2 q=g+uTo*.69*(1.+up*.5),b=vec2(uGlass.z*max(abs(uFlip.x),.04),uGlass.w);return 1.-.42*(1.-.45*smoothstep(0.,6.,up))*smoothstep(s,-.4-up*.4,box(q,b,min(.5,b.x)))*(up>.01?1.:smoothstep(-.02,.05,d)*exp(-max(d,0.)*1.5));}     // of the palette on the table
 `
 /** What lies still: the table, grey linoleum; and the palette, a sheet of glass on a board, dark green where one looks into its edge, bright where that catches the light. Drawn anew only when something of it moves. */
-export const GROUND_F = `${COMMON}${PLACE_}void main(){vec2 p=x-uGlass.xy,l=vec2(-.62,.66);
+export const GROUND_F = `${COMMON}${PLACE_}void main(){vec2 p=x-uGlass.xy,l=uTo;
   float n=fbm(x*3.1),f=noise(x*41.),sp=smoothstep(.80,.95,noise(x*17.+31.));vec3 c=vec3(.300,.300,.296)*(1.+.045*(n-.47)+.05*(f-.5)+.05*sp);
   float light=1.03+.018*dot(x-uView.xy,l);c*=light*shadow(p,box(p,uGlass.zw,.35));vec3 h=onto(p);vec2 g=h.xy;float d=box(g,uGlass.zw,.35),e=d*h.z-.13*abs(uFlip.y);
   if(uFlip.x<=0.){if(e<.06){float in_=smoothstep(uPx,-uPx,e);c=mix(c,vec3(.10,.17,.15)*(1.+1.6*smoothstep(-.10,.0,e)),in_);}}
@@ -64,18 +66,36 @@ export const GROUND_F = `${COMMON}${PLACE_}void main(){vec2 p=x-uGlass.xy,l=vec2
     s=mix(s,vec3(.13,.22,.19)*(1.+1.5*smoothstep(-.10,.0,e)),smoothstep(.0,.02,d));c=mix(c,s*(1.-.38*abs(uFlip.y)),smoothstep(uPx,-uPx,e));}
   o=vec4(c,1.);}`
 
-export const TABLE_F = `${COMMON}${PAINT}${PLACE_}uniform sampler2D uA,uB,uHigh,uLow,uGround,uTA,uTB;uniform float uFresh;uniform vec2 uSize;uniform vec3 uBack,uBackF,uBackM,uBackB,uBackG;      // size: of the field that can carry paint; back: the colour on the other side, and how it gleams
+/** The same out of the pictures of the room: each light by itself, the leaves in front of the sun; and the glass with its bevel, which is one of the things in it, but turns over when it is asked to. The middle of the glass is opal and always evenly lit: there colours are judged. */
+export const ROOM_F = `${COMMON}${PLACE_}uniform sampler2D uP0,uP1,uP2,uP3,uQ0,uQ1,uLeaf;uniform vec4 uR[4],uG[4],uS[2],uSr,uGlow;uniform float uNow;
+vec3 one(sampler2D s,vec4 r,vec2 x){vec2 u=(x-r.xy)/r.zw;vec3 t=textureLod(s,vec2(clamp(u.x,0.,1.),1.-u.y),0.).rgb;return 1.25*t*t*t*clamp((x.x-r.x)/4.,0.,1.)*clamp((r.x+r.z-x.x)/4.,0.,1.);}
+float away(vec2 q,vec2 b){return length(max(abs(q)-b,0.));}
+float leaves(vec2 x){vec2 w=vec2(sin(uNow*.41)+.45*sin(uNow*1.07+1.),cos(uNow*.33)+.45*sin(uNow*.83+2.))*.32;float a=textureLod(uLeaf,(mat2(.94,.34,-.34,.94)*x+w)/27.+.13,0.).x,b=textureLod(uLeaf,(mat2(.31,-.95,.95,.31)*x+w*1.7)/19.+.57,0.).x,n=2.4*noise(x*.5+w*.6);
+  return smoothstep(.10,.90,a)*mix(.30,1.,smoothstep(.05,.95,b))*smoothstep(1.1,3.6,away(x-uGlass.xy,vec2(5.2))+n)*smoothstep(1.1,3.6,away(x-vec2(46.,0.),vec2(7.6,8.))+n);}
+void main(){vec2 p=x-uGlass.xy,l=uTo;float s=leaves(x),up=step(.002,uFlip.y);vec3 c=one(uP0,uR[0],x)*uG[0].rgb*mix(1.,s,uG[0].w)+one(uP1,uR[1],x)*uG[1].rgb*mix(1.,s,uG[1].w)+one(uP2,uR[2],x)*uG[2].rgb*mix(1.,s,uG[2].w)+one(uP3,uR[3],x)*uG[3].rgb*mix(1.,s,uG[3].w);
+  vec3 h=onto(p);vec2 g=h.xy;float d=box(g,uGlass.zw,.35),e=d*h.z-.13*abs(uFlip.y);
+  float cover=smoothstep(uPx,-uPx,d*h.z);
+  if(up>.5){c*=mix(1.,shadow(p,box(p,uGlass.zw,.35)),smoothstep(.0,.22,uFlip.y));vec2 y=g*vec2(uFlip.x<0.?-1.:1.,1.)+uGlass.xy;vec3 k=(one(uQ0,uSr,y)*uS[0].rgb+one(uQ1,uSr,y)*uS[1].rgb)*(1.-.30*uFlip.y);k+=uLamp*.50*smoothstep(.06,.12,-d)*smoothstep(.46,.40,-d)*uFlip.y*window(normalize(vec3(g*.10+vec2(uFlip.y*1.4-.5,.2),1.)),.3);c=mix(c,k,cover);
+    vec3 q=side(p);if(q.z>0.){float t=q.x,a=fbm(vec2(q.y*.55+uFlip.x*1.3,t*.8)),far=smoothstep(5.2,4.2,abs(q.y));vec3 e=mix(vec3(.040,.125,.108),vec3(.21,.44,.385),smoothstep(.28,.62,a)*(.5+.5*far))*(1.-.35*smoothstep(.15,.75,t));e+=vec3(.42,.70,.63)*(smoothstep(.09,.0,t)*.9+smoothstep(.93,1.,t)*.30+.30*exp(-pow((t-.30-.06*uFlip.x)*9.,2.))*far)+vec3(.8,.95,.9)*window(normalize(vec3((t-.5)*.5-.35+uFlip.x*.3,q.y*.05+.30,1.)),.10)*.5;c=mix(c,uLamp*e*(.55+.45*uFlip.y),q.z*(1.-cover));cover=max(cover,q.z);}}
+  c+=uLamp*vec3(1.,.72,.40)*uGlow.z*(exp(-dot(x-uGlow.xy,x-uGlow.xy)*.42)*1.4+exp(-dot(x-uGlow.xy,x-uGlow.xy)*.030)*.10);
+  c/=max(uLamp*fall(x),vec3(.02));
+  if(uFlip.x>0.){float in_=smoothstep(uPx,-uPx,box(g,uGlass.zw-.48,.14)*h.z);c=mix(c,vec3(.520,.520,.514)*(1.+.016*(noise(g*60.)-.5)+.012*(fbm(g*2.)-.5))*(1.03+.018*dot(p,l))*(1.-.30*abs(uFlip.y)),in_);}
+  o=vec4(c,cover);}`
+
+export const TABLE_F = `${COMMON}${PAINT}${PLACE_}uniform sampler2D uA,uB,uHigh,uLow,uGround,uTA,uTB;uniform float uFresh;uniform vec2 uSize;uniform vec3 uBack,uBackF,uBackM,uBackB,uBackG;uniform float uSpot;      // size: of the field that can carry paint; back: the colour on the other side, and how it gleams
 float beyond(vec2 g){return max(abs(g.x)-uGlass.z,abs(g.y)-uGlass.w);}                  // the edge of the glass: above 0 is the table
-void main(){vec2 p0=x-uGlass.xy,l=vec2(-.62,.66);vec3 h0=onto(p0),c=texelFetch(uGround,ivec2(gl_FragCoord.xy),0).rgb;vec2 g=h0.xy;float d=box(g,uGlass.zw,.35),in_=smoothstep(uPx,-uPx,d*h0.z);
+void main(){vec2 p0=x-uGlass.xy,l=uTo;vec3 h0=onto(p0);vec4 c0=texelFetch(uGround,ivec2(gl_FragCoord.xy),0);vec3 c=c0.rgb;float dark=mix(1.,.045,uSpot);                  // dark: while one looks at the color, light falls on the glass alone, as on a painting in a museum
+  vec2 g=h0.xy;float d=box(g,uGlass.zw,.35),in_=smoothstep(uPx,-uPx,d*h0.z);
   // up: the palette is off the table. lies: what one sees here is not on it but on the table, where it stays while the palette turns over
-  bool up=uFlip.y>.002,lies=false;
-  // the other side: a board, painted all over but for its rim, with a roller. As long as one sees it one sees no paint, not on the table either
-  if(uFlip.x<=0.){float e=box(g,uGlass.zw-.02,.33)*h0.z;if(e<uPx){vec3 s=vec3(.47,.46,.45)*(1.+.05*(noise(g*vec2(5.,60.))-.5)+.04*(fbm(g*3.)-.5));float on=smoothstep(uPx,-uPx,box(g,uGlass.zw-.42,.05)*h0.z+.012*(noise(g*30.)-.5)),dip=noise(g*26.)-noise(g*26.+.18);
-      vec3 b=uBack*(1.+.10*dip);if(uBackF.g+uBackB.g>.001)b+=flakes(Gleam(uBackF,uBackM,uBackB,uBackG),normalize(vec3((g*vec2(-1.,1.)-vec2(-1.6,1.2))*.045+vec2(uFlip.y*.9,0.),1.)),g,0.);s=mix(s,b,on);s*=(1.02+.010*dot(p0,l))*(1.-.42*uFlip.y);c=mix(c,s,smoothstep(uPx,-uPx,e));}
-    o=vec4(screen(c*fall(x))+(hash(gl_FragCoord.xy+fract(uT))-.5)/255.,1.);return;}
+  bool up=uFlip.y>.002,lies=false;float hit=0.;
+  // the other side: the colour, laid on behind the glass up to its bevel. As long as one sees it one sees no paint, not on the table either
+  if(uFlip.x<=0.){float on=smoothstep(uPx,-uPx,box(g,uGlass.zw-.48,.14)*h0.z);if(on>0.){float dip=noise(g*26.)-noise(g*26.+.18);vec3 b=uBack*(1.+.05*dip);
+      if(uBackF.g+uBackB.g>.001)b+=flakes(Gleam(uBackF,uBackM,uBackB,uBackG),normalize(vec3((g*vec2(-1.,1.)-vec2(-1.6,1.2))*.045+vec2(uFlip.y*.9,0.),1.)),g,0.);
+      b+=.010*window(normalize(vec3((g-vec2(-uGlass.z*.55,uGlass.w*.5))*vec2(.10,.10)+vec2(-.30+uFlip.y*.8,.32),1.)),.06)+uFlip.y*.10*window(normalize(vec3(g*.05+vec2(uFlip.y-.55,.1),1.)),.12);c=mix(c,b*(1.02+.010*dot(p0,l))*(1.-.42*uFlip.y),on);}
+    o=vec4(screen(c*fall(x)*mix(dark,1.,c0.a))+(hash(gl_FragCoord.xy+fract(uT))-.5)/255.,1.);return;}
   if(d<0.)c+=in_*.013*window(normalize(vec3((g-vec2(-uGlass.z*.55,uGlass.w*.5))*vec2(.10,.10)+vec2(-.30,.32),1.)),.06);                                     // the window, faint in the glass
   // while the palette turns over, the paint stands off it: the look goes down through it until it meets the surface
-  if(uFlip.y>.002){float K=max(uFlip.w*uFlip.x+p0.x*uFlip.y,.12*uFlip.w);vec2 per=clamp(vec2(uFlip.w*uFlip.y-p0.x*uFlip.x,-p0.y)/K,-7.,7.);float n=1.25,was=0.,hit=0.;for(int i=0;i<52;i++){float z=1.25*(1.-float(i+1)/52.),h=textureLod(uHigh,(h0.xy+per*z)/uSize+.5,0.).x*step(beyond(h0.xy+per*z),0.)-z;if(hit<.5){if(h>=0.&&h+z>.0006){hit=1.;n=z+(1.25/52.)*h/max(h-was,1e-4);}else was=h;}}
+  if(uFlip.y>.002){float K=max(uFlip.w*uFlip.x+p0.x*uFlip.y,.12*uFlip.w);vec2 per=clamp(vec2(uFlip.w*uFlip.y-p0.x*uFlip.x,-p0.y)/K,-7.,7.);float n=1.25,was=0.;for(int i=0;i<52;i++){float z=1.25*(1.-float(i+1)/52.),h=textureLod(uHigh,(h0.xy+per*z)/uSize+.5,0.).x*step(beyond(h0.xy+per*z),0.)-z;if(hit<.5){if(h>=0.&&h+z>.0006){hit=1.;n=z+(1.25/52.)*h/max(h-was,1e-4);}else was=h;}}
     if(hit>.5)g=h0.xy+per*n;else lies=d>0.;}
   if(lies){g=p0;in_=0.;d=box(p0,uGlass.zw,.35);}
   // the paint: on the glass, and wherever it has been pushed over the edge
@@ -93,7 +113,7 @@ void main(){vec2 p0=x-uGlass.xy,l=vec2(-.62,.66);vec3 h0=onto(p0),c=texelFetch(u
       if(uFlip.y>.001&&!lies)nn=normalize(vec3(nn.x*uFlip.x-nn.z*uFlip.y,nn.y,max(nn.x*uFlip.y+nn.z*uFlip.x,.08)));                 // (it is turned with the palette, and mirrors the window from another side)
       // the shadow a heap throws down to the right, softer the farther away
       float sh=0.;for(int i=1;i<5;i++){float k=float(i)*.13;sh=max(sh,textureLod(uLow,u+l*k/uSize,0.).x*(1.-.10*float(i))-H.x-k*.42);}float shade=1.-.55*smoothstep(0.,.16,sh);
-      float hides;Gleam gl;vec3 p=coat(a,b,mix(.30,.52,in_)*(1.-.4*smoothstep(0.,.8,under)),hides,gl);float wet=smoothstep(.0008,.0045,H.x);
+      float hides;Gleam gl;vec3 p=coat(a,b,mix(uWood,.52,in_)*(1.-.4*smoothstep(0.,.8,under)),hides,gl);float wet=smoothstep(.0008,.0045,H.x);
       // light on the paint: what faces the window is brighter, hollows are darker
       vec3 L=normalize(vec3(l,1.05));float lam=max(0.,dot(nn,L))/L.z,hollow=clamp(1.+(H.x-hl)*2.2,.62,1.12);
       vec3 v=normalize(vec3((uView.xy-x)*.012,1.)),r=reflect(-v,nn);float fr=.04+.96*pow(1.-max(0.,dot(nn,v)),5.),kink=clamp(length(fwidth(nn.xy))*2.2-.10,0.,1.),rough=.045+.30*kink;                  // where the surface bends within one point of the picture, the glint spreads: else it would break into dots
@@ -102,5 +122,5 @@ void main(){vec2 p0=x-uGlass.xy,l=vec2(-.62,.66);vec3 h0=onto(p0),c=texelFetch(u
       c=mix(c,q*mix(shadow(p0,d),1.,in_)*(lies?1.:1.-.38*abs(uFlip.y)),wet);
     }
   }
-  o=vec4(screen(c*fall(x))+(hash(gl_FragCoord.xy+fract(uT))-.5)/255.,1.);
+  o=vec4(screen(c*fall(x)*mix(dark,1.,max(c0.a,hit>.5?1.:0.)))+(hash(gl_FragCoord.xy+fract(uT))-.5)/255.,1.);
 }`

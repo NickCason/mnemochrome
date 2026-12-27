@@ -3,12 +3,15 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "See a color. It goes away. Mix it back.",
+  "description": "See a color. Flip it over. Mix it back from memory, with paint.",
   "scripts": {
     "dev": "node tools/serve.mjs . 5341",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "play": "node tools/play.mjs",
+    "weigh": "node tools/weigh.mjs",
+    "pictures": "node tools/pictures.mjs"
   },
   "devDependencies": {
     "culori": "^4.0.2",

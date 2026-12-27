@@ -1,0 +1,12 @@
+// Swipes the paint together again and again, from all sides, and weighs it: what was squeezed out must be there, on the glass or on the knife. node tools/weigh.mjs [chromium|firefox] [address]
+import { browser, watchdog, quiet } from './browser.mjs'
+const [name = 'chromium', url = 'http://127.0.0.1:5341/'] = process.argv.slice(2), dog = watchdog(120), b = await browser(name), p = await b.newPage({ viewport: { width: 1500, height: 900 } }); quiet(p); await p.goto(url); await p.waitForFunction('window.app'); await p.waitForTimeout(3600)
+const weigh = () => p.evaluate(() => {
+  const g = app.gl, G = app.glass, f = g.createFramebuffer(), sum = (t, w) => { g.bindFramebuffer(g.FRAMEBUFFER, f); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t.t, 0); const d = new Float32Array(w * w * 4), s = [0, 0, 0, 0]; g.readPixels(0, 0, w, w, g.RGBA, g.FLOAT, d); for (let i = 0; i < d.length; i++) s[i & 3] += d[i]; return s.map((x) => x / G.fine ** 2) }, n = app.keys.length
+  const glass = [...sum(G.a, G.W), ...sum(G.b, G.W)].slice(0, n), knife = [...sum(G.film[0].t[0], G.V), ...sum(G.film[0].t[1], G.V)].slice(0, n); return { squeezed: G.all.slice(0, n), glass, knife }
+})
+const say = (l, w) => { const t = (a) => a.map((x) => x.toFixed(3)).join('  '), off = Math.max(...w.squeezed.map((x, i) => Math.abs(w.glass[i] + w.knife[i] - x))); console.log(l.padEnd(16), 'squeezed', t(w.squeezed), '  on the glass', t(w.glass), '  on the knife', t(w.knife), '  missing at most', off.toFixed(4)); return off }
+const go = async (x, y, f) => { const [u, v] = await p.evaluate(([x, y]) => { const W = (app.cam.z * app.w) / app.h; return [((x - app.cam.x) / W + 0.5) * app.w, (0.5 - (y - app.cam.y) / app.cam.z) * app.h] }, [x, y]); await p.mouse[f || 'move'](u, v) }
+await go(3.6, -3.4); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(900); say('at first', await weigh()); let worst = 0
+for (let n = 1; n <= 48; n++) { const a = n * 2.4; await go(3.6 * Math.cos(a), 3.4 * Math.sin(a)); await p.mouse.down({ button: n % 4 ? 'left' : 'right' }); for (let i = 1; i <= 12; i++) { const r = 3.5 * (1 - i / 12) + 0.1; await go(r * Math.cos(a), r * Math.sin(a)); await p.waitForTimeout(11) } await p.mouse.up({ button: n % 4 ? 'left' : 'right' }); await p.waitForTimeout(60); if (n % 16 === 0) { await p.waitForTimeout(500); worst = Math.max(worst, say(`after ${n} swipes`, await weigh())) } }
+await b.close(); clearTimeout(dog); if (worst > 0.02) { console.log('paint is missing'); process.exitCode = 1 }

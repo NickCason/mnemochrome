@@ -1,15 +1,15 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><title>lab</title><style>@font-face{font-family:Archivo;src:url('/font/archivo.woff2') format('woff2');font-weight:100 900;font-stretch:62% 125%}html,body{margin:0;height:100%;background:#888;overflow:hidden}canvas{width:100vw;height:100vh;display:block}</style><canvas id="c"></canvas>
 <script type="module">
-import { context } from './src/gl/gl.js'
-import { look } from './src/paint/pigments.js'
+import { context } from '../src/gl/gl.js'
+import { look } from '../src/paint/pigments.js'
 window.look = look
-import { Glass } from './src/paint/glass.js'
-import { Table } from './src/render/table.js'
-import { Knife } from './src/paint/hand.js'
-import { SCRAPER, KNIFE } from './src/paint/glass.js'
+import { Glass } from '../src/paint/glass.js'
+import { Table } from '../src/render/table.js'
+import { Knife } from '../src/paint/hand.js'
+import { SCRAPER, KNIFE } from '../src/paint/glass.js'
 Object.assign(window, { SCRAPER, KNIFE })
 const { min, max } = Math
-import { Card } from './src/render/card.js'
+import { Card } from '../src/render/card.js'
 await Promise.all(['620 90px Archivo', '400 34px Archivo'].map((f) => document.fonts.load(f)))
 const c = document.getElementById('c'), gl = context(c), d = devicePixelRatio; c.width = innerWidth * d; c.height = innerHeight * d
 const glass = (window.glass = new Glass(gl, Glass.programs(gl))), table = (window.table = new Table(gl, c, Table.programs(gl))), card = (window.card = new Card(gl, Card.programs(gl)))
@@ -25,7 +25,7 @@ window.knife = (pts, speed = 16, tool = KNIFE) => { const P = [], n = pts.length
 window.circle = (x, y, r, turns, a0 = 0, speed) => knife(Array.from({ length: Math.ceil(Math.abs(turns) * 12) + 1 }, (_, i) => { const a = a0 + (i / 12) * 2 * Math.PI * Math.sign(turns); return [x + r * Math.cos(a), y + r * Math.sin(a)] }), speed)
 window.pass = (n) => { for (let i = 0; i < n; i++) glass.settle(i / 60) }
 /** How far from one colour it still is, in steps one can see: the middle of it, and the worst tenth. */
-window.apart = async () => { const { mix } = await import('./src/paint/pigments.js'), { rgbLab, toRGB, steps } = await import('./src/paint/light.js'), g = gl, G = glass, fb = g.createFramebuffer(), n = 13 * 13, F = [G.a, G.b].map((t) => { g.bindFramebuffer(g.FRAMEBUFFER, fb); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t.t, 0); const d = new Float32Array(G.W * G.H * 4); g.readPixels(0, 0, G.W, G.H, g.RGBA, g.FLOAT, d); return d }), K = table.keys, lab = (p) => rgbLab(toRGB(mix(p))), all = Object.fromEntries(K.map((k, i) => [k, G.all[i]])), L = lab(all), out = []
+window.apart = async () => { const { mix } = await import('../src/paint/pigments.js'), { rgbLab, toRGB, steps } = await import('../src/paint/light.js'), g = gl, G = glass, fb = g.createFramebuffer(), n = 13 * 13, F = [G.a, G.b].map((t) => { g.bindFramebuffer(g.FRAMEBUFFER, fb); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t.t, 0); const d = new Float32Array(G.W * G.H * 4); g.readPixels(0, 0, G.W, G.H, g.RGBA, g.FLOAT, d); return d }), K = table.keys, lab = (p) => rgbLab(toRGB(mix(p))), all = Object.fromEntries(K.map((k, i) => [k, G.all[i]])), L = lab(all), out = []
   for (let y = 5; y < G.W; y += 9) for (let x = 5; x < G.W; x += 9) { const i = (y * G.W + x) * 4, v = K.map((_, k) => F[k >> 2][i + (k & 3)]), h = v.reduce((a, b) => a + b, 0); if (h > 0.02) out.push([steps(lab(Object.fromEntries(K.map((k, j) => [k, v[j]]))), L).all, h]) }
   out.sort((a, b) => a[0] - b[0]); const T = out.reduce((a, b) => a + b[1], 0); let s = 0; const at = (q) => { s = 0; for (const [d, h] of out) if ((s += h) >= q * T) return +d.toFixed(1) }; return [at(0.5), at(0.9)] }
 /** Weighs it, cell by cell. */

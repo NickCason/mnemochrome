@@ -1,0 +1,41 @@
+# How the paint works
+
+Everything here happens in `src/paint/glass.js`. Lengths are in centimeters, amounts in cubic centimeters.
+
+## What a spot knows
+
+The glass is a grid of 100 cells to a centimeter (75 on phones). Every cell knows how much of each paint lies on it, up to seven, as heights. The sum of them is how thick the paint lies there. There is no second picture for relief, and none for color: ridges are paint, and color is what the paints in a cell come to.
+
+The field is a little larger than the glass. Beyond its edge the table lies lower, so paint that is pushed over falls down there and pools.
+
+## The knife moves what is under it
+
+A stroke is cut into steps of exactly one cell. In every step, each cell under the blade hands a share of its paint to the next cell in the way of the stroke, and keeps the rest. Outside the blade nothing moves. From that alone paint piles up in front, is squeezed out into ridges at both ends, and leaves a film behind, streaked by the nicks of the steel.
+
+How much stays behind is what makes it feel thick or thin, and it is also what decides how fast colors mix: of everything that was tried, only how far paint is dragged along mattered.
+
+**What did not work:** a flow around the blade, drawn from a stream function. It kept the amount, but it moved everything within two centimeters, as water would, and strokes nobody had touched were pulled into the gap beside them.
+
+## Nothing gets lost
+
+Every move is a trade between two cells, so on paper the amount is exact. In fact half of the paint was gone after 48 swipes. Graphics cards keep these numbers with eleven binary digits, and many cut off the rest instead of rounding. So every number is rounded up or down by lot, and what a cell lost or won by that is kept in a spare channel and counts as paint the next time. Since then: 2.18 of 2.18.
+
+What lies on the glass is weighed four times a second. That, and not what was squeezed out, is what the airbrush gets.
+
+## What sticks to the knife
+
+The blade carries a film with cells of its own. Where steel and glass part, the wet layer between them splits: of a thin one each side keeps half, of a thick one the blade takes what it can hold. That one rule picks paint up, carries it through the air, leaves it on bare glass, and rubs it into the next color.
+
+## Heaps
+
+Thick paint stands as long as it is stiff enough for its own weight, so the higher it lies, the flatter it has to be: the steepest slope is `min(1.6, 1.05 / height)`. Ropes and furrows keep their shape; five cubic centimeters settle into a pool.
+
+## Ripples
+
+Two kinds of ripples took longest to find, and both came from time, not from paint. Steps of 0.90 to 0.96 cells fell out of beat with the grid and left rungs 27 cells apart. And a blade that turned in jerks, once per picture, pressed the frame rate into the paint. Now every step is one whole cell, what is left over waits for the next piece of the way, and the wrist turns evenly.
+
+## Color
+
+Twelve bands of light from 412 to 688 nanometers. Each paint has a curve of what it swallows and a number for how strongly it scatters; the curves follow the real pigments in their character and are not measured from any particular tube. Mixtures add up both and go through Kubelka and Munk. Flat paint shows exactly the color the numbers say, whatever the light does; only what is furrowed glints.
+
+Metallic and pearl paints hold flakes that lie in the coat like tiny mirrors. They look different towards the light and away from it, so they are compared from three sides, the way car painters do it.

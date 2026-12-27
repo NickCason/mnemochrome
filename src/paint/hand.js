@@ -16,12 +16,12 @@ export class Rope {
 }
 /** A tube of paint: lies at home until somebody presses it; then it comes along with the hand and lays its rope where the nozzle is. */
 export class Tube {
-  constructor(glass, k, key, home, spot, rate = 1.25) { Object.assign(this, { glass, k, key, home, spot, rate, at: { ...home }, lift: 0, press: 0, used: 0, held: false, auto: 0, r: 0.27, a: Math.random() * TAU, rho: 0.05, out: 1, rest: 0, last: null, gave: 0 }) }
+  constructor(glass, k, key, home, spot, rate = 1.25, dab = 0.2) { Object.assign(this, { glass, k, key, home, spot, rate, dab, at: { ...home }, lift: 0, press: 0, used: 0, held: false, auto: 0, r: 0.27, a: Math.random() * TAU, rho: 0.05, out: 1, rest: 0, last: null, gave: 0 }) }
   get full() { return Math.max(0.3, 1 - this.used / 16) }
   /** Somebody takes it. at: where the hand wants the nozzle; without it, it goes to its own spot. */
   take(at = null) { this.held = this.giving = true; this.hand = at; this.auto = 0; this.last = null; this.gave = 0; this.rho = 0.05; this.out = 1 }
   /** Let go: after a mere tap it still gives a dab. Says nothing; what it gave stands in gave. */
-  drop() { this.held = false; if (this.gave < 0.2) this.auto = 0.32 - this.gave }
+  drop() { this.held = false; if (this.gave < this.dab) this.auto = this.dab - this.gave }
   get busy() { return this.held || this.auto > 0 }
   /** One moment. Says true once it is done giving. */
   step(dt) {

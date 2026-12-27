@@ -220,6 +220,8 @@ class App {
 }
 const SHORT = { 'Look at the color': 'Look', 'Slice off half': 'Halve', 'Wipe clean': 'Wipe' } // on a phone
 const WHAT = 'See a color. Flip it over. Mix it back from memory.'
+// It is installed already, and a newer version has just come in? As long as nobody has begun to play, that one is shown at once; otherwise the next time.
+if (navigator.serviceWorker?.controller) navigator.serviceWorker.addEventListener('controllerchange', () => (!window.app || window.app.demo) && location.reload())
 async function start() {
   // the words come first: on a slow machine the table takes a few seconds
   const first = Object.assign(Object.create(App.prototype), { scale: 1, tubes: [], place: 'palette' }); first.layout(); $('big').textContent = 'Mnemochrome'; $('small').textContent = WHAT; $('words').className = ''; const wait = setTimeout(() => ($('acts').textContent = 'Unpacking the tubes.'), 900)

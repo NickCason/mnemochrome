@@ -28,3 +28,7 @@ test('flakes make it change with the light, and it only fits if it fits under ev
   const p = { silver: 3, magenta: 0.6 }, q = seen(look(p)).map((c) => c.reduce((a, b) => a + b)); assert.ok(q[0] > 1.6 * q[1] && q[1] > 1.2 * q[2]); assert.ok(judge(p, { silver: 6, magenta: 1.2 }).all < 1e-6); assert.equal(judge(p, p).angles.length, 3)
   const s = seen(look({ shift: 3, black: 0.4 })); assert.ok(s[0][0] > s[0][1] && s[2][1] > s[2][0], 'violet towards the light, green away from it')
 })
+
+test('the tubes change every round: no set comes back within six rounds', () => {
+  for (const salt of [5, 4242, 987654]) { const sets = Array.from({ length: 80 }, (_, n) => [...next(n, salt).tubes].sort().join()); for (let n = 1; n < sets.length; n++) for (let k = 1; k <= 6 && n - k >= 6; k++) assert.notEqual(sets[n], sets[n - k], `round ${n} has the tubes of round ${n - k}`) }
+})

@@ -11,12 +11,12 @@ export function verdict(d) {
   }
   return { head, steps, say: say.join(' ') }
 }
-const HUES = [[20, 'pink'], [50, 'red'], [75, 'orange'], [105, 'yellow'], [135, 'lime'], [170, 'green'], [215, 'teal'], [265, 'blue'], [300, 'violet'], [345, 'magenta'], [380, 'pink']]
-/** Which way the hue has turned, by the name of the hue it turned to. */
+const HUES = [[5, 'pink'], [38, 'red'], [62, 'orange'], [95, 'yellow'], [120, 'lime'], [148, 'green'], [195, 'teal'], [265, 'blue'], [305, 'violet'], [338, 'magenta']]
+/** Which way the hue has turned: the next hue on that side that has a name of its own. */
 function towards(d) {
   if (Math.min(d.C1, d.C2) < 6) return null
-  const up = d.hue > 0, i = HUES.findIndex((h) => d.h1 < h[0] - 14 + (up ? 0 : 0)), at = i < 0 ? HUES.length - 1 : i, near = HUES[(at + (up ? 0 : HUES.length - 2)) % HUES.length]
-  return `${much(Math.abs(d.hue))}closer to ${near[1]}`
+  const up = d.hue > 0, way = (h) => (((up ? h - d.h1 : d.h1 - h) % 360) + 360) % 360, [, name] = HUES.map(([h, n]) => [way(h), n]).filter(([w]) => w >= 18).sort((a, b) => a[0] - b[0])[0]
+  return `${much(Math.abs(d.hue))}closer to ${name}`
 }
 /** A recipe as shares, the largest first. */
 export const recipe = (parts) => { const n = Object.values(parts).reduce((a, b) => a + b, 0) || 1; return Object.entries(parts).filter(([, v]) => v / n > 0.003).map(([key, v]) => ({ key, name: PIGMENTS[key].name, share: v / n })).sort((a, b) => b.share - a.share) }

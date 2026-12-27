@@ -14,7 +14,7 @@ export const FIRST = [
   { tubes: ['yellow', 'phthalo', 'white', 'sienna'], parts: { yellow: 3, phthalo: 0.3, white: 2, sienna: 0.6 } },
   { tubes: ['ochre', 'ultramarine', 'white', 'sienna'], parts: { ochre: 1, ultramarine: 0.5, white: 4, sienna: 0.8 } }
 ]
-const CLEAR = [['lemon', 'magenta', 'cerulean', 'white'], ['yellow', 'rose', 'phthalo', 'white'], ['yellow', 'red', 'ultramarine', 'white'], ['lemon', 'teal', 'violet', 'white'], ['orange', 'rose', 'ultramarine', 'white'], ['lemon', 'magenta', 'phthalo', 'white', 'orange'], ['yellow', 'rose', 'teal', 'white', 'violet'], ['orange', 'magenta', 'cerulean', 'white', 'lemon']]
+const CLEAR = ['lemon magenta cerulean white', 'yellow rose phthalo white', 'red magenta violet white', 'yellow red ultramarine white', 'lemon teal violet white', 'orange rose ultramarine white', 'lemon viridian cerulean white', 'yellow red magenta white', 'cerulean violet rose white', 'lemon red teal white', 'ochre rose cerulean white', 'yellow viridian ultramarine white', 'lemon magenta phthalo white orange', 'yellow rose teal white violet', 'orange magenta cerulean white lemon'].map((s) => s.split(' '))
 const QUIET = [['ochre', 'red', 'phthalo', 'white'], ['yellow', 'viridian', 'sienna', 'white'], ['ochre', 'magenta', 'viridian', 'white', 'ultramarine'], ['orange', 'ultramarine', 'white', 'umber'], ['ochre', 'violet', 'white', 'sienna', 'teal']]
 const GLEAM = [['silver', 'phthalo', 'magenta'], ['silver', 'rose', 'orange'], ['gold', 'red', 'viridian'], ['pearl', 'rose', 'white', 'ultramarine'], ['pearl', 'teal', 'white', 'violet'], ['shift', 'black', 'phthalo'], ['shift', 'silver', 'violet', 'magenta'], ['gold', 'magenta', 'silver', 'umber'], ['silver', 'teal', 'lemon', 'black']]
 const strong = (t) => PIGMENTS[t].cover < 0.25 && !PIGMENTS[t].flake
@@ -25,29 +25,32 @@ function throw_(r, tubes, gleam) {
   for (const t of pick) parts[t] = +(PIGMENTS[t].flake ? 2 + r() * 2 : t === 'black' ? 0.15 + r() * 0.5 : strong(t) ? 0.12 + r() * (t === 'ultramarine' || t === 'magenta' || t === 'rose' ? 1.6 : 0.6) : 0.4 + r() * 3).toFixed(2)
   return parts
 }
+const shuffled = (l, salt) => { const r = dice(salt + 77), a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a }
 /** How vivid paint can be in a hue at all (degrees in Lab, every thirty). */
 const MOST = [62, 78, 96, 92, 72, 58, 46, 40, 50, 62, 66, 62], most = (h) => { const k = ((h % 360) + 360) % 360 / 30, i = Math.floor(k); return MOST[i % 12] + (MOST[(i + 1) % 12] - MOST[i % 12]) * (k - i) }
 const round = (a, b) => { const d = (((a - b) % 360) + 360) % 360; return Math.min(d, 360 - d) }
-/** Any other: from a number. few: how many tubes there are at most; kind: clear, quiet or gleam; hue: which way it should lie. Of several throws the most luminous one is taken, for one wants to look at it. */
-export function colour(seed, few = 5, kind = 'clear', hue = null) {
-  const r = dice(seed), sets = { clear: CLEAR, quiet: QUIET, gleam: GLEAM }[kind].filter((s) => s.length <= few), fixed = [...sets[Math.floor(r() * sets.length)]]; let best = null
+/** Any other: from a number. few: how many tubes there are at most; kind: clear, quiet or gleam; hue: which way it should lie; which: the number of the set of tubes, else the dice choose one. Of several throws the most luminous one is taken, for one wants to look at it. */
+export function colour(seed, few = 5, kind = 'clear', hue = null, which = null, salt = 0) {
+  const r = dice(seed), sets = { clear: CLEAR, quiet: QUIET, gleam: GLEAM }[kind].filter((s) => s.length <= few), fixed = [...(which === null ? sets[Math.floor(r() * sets.length)] : shuffled(sets, salt)[which % sets.length])]; let best = null
   hue ??= r() * 360
   for (let n = 0, ok = 0; n < 900 && ok < (kind === 'quiet' ? 3 : 9); n++) {
-    const tubes = kind === 'clear' ? [...sets[Math.floor(r() * sets.length)]] : fixed, parts = throw_(r, tubes, kind === 'gleam'), R = mix(parts), lab = toLab(R), vivid = Math.hypot(lab[1], lab[2]), h = (Math.atan2(lab[2], lab[1]) * 180) / Math.PI
+    const tubes = kind === 'clear' && which === null ? [...sets[Math.floor(r() * sets.length)]] : fixed, parts = throw_(r, tubes, kind === 'gleam'), R = mix(parts), lab = toLab(R), vivid = Math.hypot(lab[1], lab[2]), h = (Math.atan2(lab[2], lab[1]) * 180) / Math.PI
     if (!shown(toRGB(R), 0) || lab[0] < (kind === 'gleam' ? 8 : 26) || lab[0] > 91) continue
     if (kind === 'clear' && (vivid < 0.5 * most(h) || round(h, hue) > 16 + n * 0.12)) continue
     if (tubes.some((t) => apart(parts, { [t]: 1 }).all < 10)) continue
     ok++; const glow = vivid / most(h) - 0.00016 * (lab[0] - 66) ** 2 + 0.35 * r(); if (!best || glow > best.glow) best = { glow, parts, tubes }
   }
-  return best ? { tubes: best.tubes, parts: best.parts, seed, kind } : colour(seed + 1, few, kind, hue + 40)
+  return best ? { tubes: best.tubes, parts: best.parts, seed, kind } : colour(seed + 1, few, kind, hue + 40, which, salt)
 }
 /** The one of today, the same for everybody. */
 export const day = (d = new Date()) => Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 864e5) - 20813 // the first was 26 December 2026
-export const today = (d) => { const n = day(d); return { ...colour(n * 7919 + 31, 5, kindOf(n), n * 137.508 + 20), day: n } }
+export const today = (d) => { const n = day(d); return { ...colour(n * 7919 + 31, 5, kindOf(n), n * 137.508 + 20, n, 5), day: n } }
 /** Mostly clear ones, a quiet one now and then so that the others shine, and now and then one that gleams. */
 export const kindOf = (n) => (((n % 9) + 9) % 9 === 4 ? 'gleam' : ((n % 9) + 9) % 9 === 7 ? 'quiet' : 'clear')
+/** Every round brings other tubes: the sets take turns, each kind for itself. */
+const turnOf = (n) => { const k = n === FIRST.length ? 'gleam' : kindOf(n - FIRST.length); let c = 0; for (let i = FIRST.length; i < n; i++) if ((i === FIRST.length ? 'gleam' : kindOf(i - FIRST.length)) === k) c++; return c }
 /** The n-th of those one plays for oneself, from 0. */
-export const next = (n, salt = 0) => (n < FIRST.length ? { ...FIRST[n], n } : { ...colour(salt + n * 104729, n < 12 ? 4 : 5, n === FIRST.length ? 'gleam' : kindOf(n - FIRST.length), n * 137.508 + salt), n })
+export const next = (n, salt = 0) => (n < FIRST.length ? { ...FIRST[n], n } : { ...colour(salt + n * 104729, 5, n === FIRST.length ? 'gleam' : kindOf(n - FIRST.length), n * 137.508 + salt, turnOf(n), salt), n })
 
 /** How far apart the two are, in steps an eye can just see, and in what. Where flakes are in it, seen under three angles. */
 export function apart(parts, mine) {

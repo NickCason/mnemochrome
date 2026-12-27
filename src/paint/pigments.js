@@ -24,7 +24,7 @@ export const PIGMENTS = {
   silver: { name: 'Silver', index: 'PM 1', cover: 0.45, gives: [0.3, 0.31, 0.32, 0.32, 0.32, 0.32, 0.32, 0.32, 0.32, 0.31, 0.31, 0.31], flake: 1, face: [0.86, 0.87, 0.88], flop: [0.60, 0.61, 0.63], spark: 1 },
   gold: { name: 'Pale Gold', index: 'PM 2', cover: 0.45, gives: [0.07, 0.08, 0.09, 0.12, 0.18, 0.25, 0.31, 0.35, 0.37, 0.38, 0.38, 0.38], flake: 1, face: [0.95, 0.66, 0.26], flop: [0.62, 0.37, 0.12], spark: 0.9 },
   pearl: { name: 'Pearl', index: 'PW 20', cover: 0.12, gives: [0.7, 0.76, 0.79, 0.8, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81], flake: 0.8, face: [0.93, 0.90, 0.86], flop: [0.55, 0.62, 0.72], spark: 0.45 },
-  shift: { name: 'Violet to Green', index: 'Colour shift', cover: 0.1, gives: [0.34, 0.36, 0.34, 0.31, 0.29, 0.28, 0.28, 0.29, 0.31, 0.33, 0.34, 0.34], flake: 0.95, face: [0.62, 0.16, 0.86], flop: [0.06, 0.56, 0.24], spark: 0.6 }
+  shift: { name: 'Violet to Green', index: 'Color shift', cover: 0.1, gives: [0.34, 0.36, 0.34, 0.31, 0.29, 0.28, 0.28, 0.29, 0.31, 0.33, 0.34, 0.34], flake: 0.95, face: [0.62, 0.16, 0.86], flop: [0.06, 0.56, 0.24], spark: 0.6 }
 }
 for (const [key, p] of Object.entries(PIGMENTS)) { p.key = key; p.k = p.gives.map((r) => (p.cover * (1 - r) ** 2) / (2 * r)) } // what it swallows
 

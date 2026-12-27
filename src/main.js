@@ -315,8 +315,9 @@ async function newest() {
 let back = -1e9 // when somebody last came back to the page
 document.addEventListener('visibilitychange', () => document.hidden || (back = Date.now())); const looked = () => document.hidden && new Promise((y) => { const f = () => document.hidden || (document.removeEventListener('visibilitychange', f), y()); document.addEventListener('visibilitychange', f) })
 /** The graphics card. A tablet does not always hand it out at once, for instance right after a page that used it has ended, and hardly to a page nobody is looking at. So it is asked again a few times, each time with a canvas of its own. */
+let why = '' // what the browser itself says about it
 async function graphics() {
-  for (let k = 0; k < 9; k++) { await looked(); let gl = null; try { gl = context(canvas) } catch {} if (gl && !gl.isContextLost()) return gl; if (k === 1) $('small').textContent = 'Waiting for the graphics.'; await rest(200 + k * 350); const c = canvas.cloneNode(false); canvas.replaceWith(c); canvas = c } return null
+  for (let k = 0; k < 9; k++) { await looked(); let gl = null; canvas.addEventListener('webglcontextcreationerror', (e) => (why = e.statusMessage || why)); try { gl = context(canvas) } catch (e) { why = String(e) } if (gl && !gl.isContextLost()) return gl; if (k === 1) $('small').textContent = 'Waiting for the graphics.'; await rest(200 + k * 350); const c = canvas.cloneNode(false); canvas.replaceWith(c); canvas = c } return null
 }
 /** The browser has taken the graphics away. Once more from the beginning. With less, if it happened in the middle of the game; just as before, if the page lay in the background or has only just come back from there, because that is where tablets take it from everybody. The plain table only when it keeps happening soon after the start. */
 function again() {
@@ -328,7 +329,9 @@ const torn = () => { try { const t = sessionStorage.getItem('mnemochrome.torn');
 /** No graphics to be had. An installed game has no button for loading a page again, so here is one; and whoever goes away to close something and comes back finds it trying again by itself. */
 function refused() {
   const nr = /OS (\d+[_.]\d+)/.exec(navigator.userAgent)?.[1] || /(?:Version|Firefox|Chrome)\/([\d.]+)/.exec(navigator.userAgent)?.[1] || 'unknown', b = Object.assign(document.createElement('button'), { className: 'main', textContent: 'Try again', onclick: () => location.reload() })
-  note({ boot: 0 }); $('small').textContent = `Your browser can’t reach the graphics right now. Closing other tabs and apps usually helps. (WebGL 2, ${innerWidth} by ${innerHeight}, ${nr})`; $('acts').replaceChildren(b); document.addEventListener('visibilitychange', () => document.hidden || location.reload())
+  note({ boot: 0 })
+  // some have none at all, and no amount of trying again changes that
+  $('small').textContent = !window.WebGL2RenderingContext ? `This browser has no WebGL 2, and the paint is worked out with it. An iPad or iPhone needs version 15 or newer, and Lockdown Mode switched off for this page. (${nr})` : `Your browser can’t reach the graphics right now. Closing other tabs and apps usually helps. (WebGL 2, ${innerWidth} by ${innerHeight}, ${nr}${why ? ', ' + why.slice(0, 90) : ''})`; $('acts').replaceChildren(b); document.addEventListener('visibilitychange', () => document.hidden || location.reload())
 }
 async function start() {
   // the words come first: on a slow machine the table takes a few seconds

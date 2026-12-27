@@ -8,18 +8,22 @@ See a color. Flip the palette over. Mix it back from memory, with paint that beh
 
 The color is on the back of the palette. You can turn it over and look as often as you like, but you never see it next to your own. When you think you have it, your paint goes into an airbrush, and you spray the bare half of a board; the color you were after waits on the other half, under paper. Then you pull the paper off. If you remembered well, there is no seam.
 
-Every round brings other tubes: quinacridones, cadmiums, phthalo, earths, and now and then silver, gold, pearl, or a paint that turns from violet to green. Those only fit if they fit from every side, while the light moves over them.
+It begins with two tubes and nothing but the right ones. Then there are one or two too many. Then come the paints that gleam: gold, silver and copper, pearl, glitter, and two that change their color with the light. And from the eighteenth color on, the whole box of twenty-four lies on the table, the same for every job, and what is asked for gets crazier: pearl with glitter in it, copper that turns green.
 
 ## How to play
 
 - **Click a tube** to take it, then click on the glass where you want the paint. Every click is a drop, right there, as quickly as you can click. Hold it down for more: the longer you press, the faster it flows, and it draws a line if you move. Click beside the glass to put the tube back, or carry it over with the button held down and let go. Pressed where it lies, a tube squeezes onto a spot of its own.
-- **Stir** with the left mouse button or a finger. **Scrape** with the right mouse button, or take the scraper: it leaves the glass bare, and pushes paint over the edge when there is too much. *Gather* brings everything together in one spot, *Slice off half* cuts it in two and shoves one half away.
+- **Stir** with the left mouse button or a finger. **Scrape** with the right mouse button, or take the scraper that lies beside the glass: it leaves the glass bare, and pushes paint over the edge when there is too much. *Gather* brings everything together in one spot, *Slice off half* cuts it in two and shoves one half away.
 - **Spray it** asks which paint: put the circle on the pile you want. Only what lies inside it goes into the airbrush.
-- **Space** flips the palette, **1 to 5** squeeze the tubes, **X** stirs, **S** changes to the scraper, **Z** takes back what you squeezed last, **L** changes the light, **M** turns the sound off.
+- **Space** flips the palette, **1 to 9** squeeze the tubes (in the big box the **arrow keys** choose one and **C** squeezes it), **X** stirs, **S** changes to the scraper, **Z** takes back what you squeezed last, **L** changes the light, **M** turns the sound off.
 
 It says how far apart the two colors are in *steps*. One step is about the smallest difference an eye can see with both side by side (CIEDE2000).
 
-Then change the light over the finished board: daylight, a lamp, an office tube, a candle. A match by day is only a match by day. Two paints can look the same in one light and come apart in the next, if they were mixed from different tubes.
+Up to four steps is good work. Each board also shows how long you took and how much paint you used, next to what is usual for you, so you can watch yourself get closer, faster and thriftier.
+
+Then change the light over the finished board: daylight, a lamp, an office tube, a candle. A match by day is only a match by day. Two paints can look the same in one light and come apart in the next, if they were mixed from different tubes. **On real things** puts both colors on a toy car, a guitar, a mug and a wall, with a line between them that you can drag.
+
+**Ultra hard** goes one further: you see the color in one light and have to mix it in another.
 
 ## What is under it
 
@@ -27,7 +31,16 @@ Plain JavaScript and WebGL2, no libraries. The colors are mixed as pigments, not
 
 The paint is worked out on the graphics card, on a grid of a tenth of a millimeter. Nothing gets lost: what leaves one spot arrives at another, on the glass, on the knife, or over the edge of the table. [How the paint works](docs/PAINT.md) tells what it took, and what did not work.
 
-There are no recordings and no pictures in it either: tubes, knife, airbrush, board and sounds are all made while you play.
+The table, the glass and everything else that lies there were built in 3D and taken by a path tracer, each of the four lights by itself ([tools/studio](tools/studio)). The game adds them up, colors them, and moves the leaves in front of the sun. The real things were taken twice in every light, once painted black and once white; every color lies on the straight line between the two, so whatever you mix can be put in, along with the glow it throws on the table.
+
+What you hear are recordings, cut into grains of a tenth of a second and put together again while you play, by how fast the blade goes and how much paint lies under it ([tools/sounds](tools/sounds)).
+
+## Where things come from
+
+All of it was given away freely (CC0), thank you:
+
+- Wood, parquet, leaves, armchair, side table and potted plant: [Poly Haven](https://polyhaven.com). Toy car: Guido Odendahl, from the [glTF sample assets](https://github.com/KhronosGroup/glTF-Sample-Assets) of the Khronos Group. Glass, brushes, cup, candle, mug and guitar were made for this.
+- Sounds: [freesound.org](https://freesound.org), numbers 711416, 547446, 676371, 680684, 649362, 466201, 351366, 351367, 516815, 568949, 610391, 218333, 204349, 540972, 337524, 489759, 418522, 463437, 638895, 464052, 845462, 459491, 536551, 659909 and 535950.
 
 ## Working on it
 

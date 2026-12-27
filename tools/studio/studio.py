@@ -4,7 +4,7 @@ Wood and things come from Poly Haven (CC0): fetch.py brings them.   python studi
 import bpy, bmesh, math, random, sys, os
 from mathutils import Vector, Matrix
 place, light, fine, samples, out = sys.argv[1], sys.argv[2], float(sys.argv[3]), int(sys.argv[4]), sys.argv[5]; bare = 'bare' in sys.argv[6:]
-PH = os.environ.get('PH', '/mnt/fast/mnemochrome-studio/ph'); BOARD = 46.
+PH = os.environ.get('PH', 'ph'); BOARD = 46.
 VIEW = {'palette': (-24., 26., -17., 11.), 'board': (22., 72., -17., 11.)}[place]                    # they overlap a little: there the game fades from one to the other
 if os.environ.get('CROP'): VIEW = tuple(float(v) for v in os.environ['CROP'].split(','))
 bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene; S.world = bpy.data.worlds.new('w'); S.world.use_nodes = True; BG = S.world.node_tree.nodes['Background']; rnd = random.Random(7)

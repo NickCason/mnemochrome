@@ -8,8 +8,9 @@ import { look, seen, PIGMENTS } from './paint/pigments.js'
 import { hex, LIGHTS } from './paint/light.js'
 import { Room } from './render/room.js'
 import { PICTURE } from './game/pictures.js'
-import { next, apart, apartIn, today, day } from './game/colours.js'
-import { verdict, recipe, lit } from './game/words.js'
+import { Things, THINGS } from './render/things.js'
+import { next, ultra, apart, apartIn, today, day } from './game/colours.js'
+import { verdict, recipe, lit, tally, form } from './game/words.js'
 import { Sound } from './sound.js'
 
 const $ = (id) => document.getElementById(id), canvas = $('gl'), { min, max, hypot, sin, cos, exp, abs, PI } = Math, ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t))
@@ -30,13 +31,13 @@ const shade = (parts) => { const l = look(parts); return hex(seen(l)[1]) } // a 
 
 class App {
   constructor(gl, P) {
-    Object.assign(this, { gl, t: 0, s: 0, scale: 1, state: '', lean: [0, 0], to: [0, 0], cam: null, flip: 0, tubes: [], done: [], brush: { x: 14, y: 9, a: 0.5, lift: 1, press: 0, full: 0, sway: 0, on: 0 }, target: null, mine: null, looks: 0, ring: { x: 0, y: 0, r: 1.5, on: 0 }, light: 'day', lit: null, hover: null, noted: null, dawn: 1, shone: '', place: 'palette', sel: -1, small: '', finger: false, dragged: false, rush: 0, sound: new Sound() }); if (kept.mute) this.sound.mute(true)
-    const small = min(innerWidth, innerHeight) < 600; this.glass = new Glass(gl, P.glass, 10.4, small ? 75 : 100); this.table = new Table(gl, canvas, P.table); this.card = new Card(gl, P.card); this.knife = new Knife(this.glass)
+    Object.assign(this, { gl, t: 0, s: 0, scale: 1, state: '', lean: [0, 0], to: [0, 0], cam: null, flip: 0, tubes: [], done: [], brush: { x: 14, y: 9, a: 0.5, lift: 1, press: 0, full: 0, sway: 0, on: 0 }, target: null, mine: null, looks: 0, ring: { x: 0, y: 0, r: 1.5, on: 0 }, light: 'day', lit: null, hover: null, noted: null, dawn: 1, shone: '', place: 'palette', sel: -1, small: '', finger: false, dragged: false, rush: 0, spent: 0, clock: 0, pair: ['day', 'day'], sound: new Sound(`${import.meta.env?.BASE_URL || '/'}kit.mp3`) }); if (kept.mute) this.sound.mute(true)
+    const small = min(innerWidth, innerHeight) < 600; this.glass = new Glass(gl, P.glass, 10.4, small ? 75 : 100); this.table = new Table(gl, canvas, P.table); this.card = new Card(gl, P.card); this.things = new Things(gl, P.things); this.knife = new Knife(this.glass)
     this.hands(); addEventListener('resize', () => (this.w = 0)); this.layout(); this.title()
   }
   // ---------------------------------------------------------------- where everything lies
   layout() {
-    const w = innerWidth, h = innerHeight, d = min(devicePixelRatio || 1, 2) * this.scale; if (this.w === w && this.h === h && this.d === d) return
+    const w = innerWidth, h = innerHeight, d = min(devicePixelRatio || 1, 2) * this.scale; if (this.w === w && this.h === h && this.d === d) return; if (this.state === 'things' && this.w) this.split *= w / this.w
     const wide = w / h >= 1.12, turned = this.wide !== wide; Object.assign(this, { w, h, d, wide }); canvas.width = Math.round(w * d); canvas.height = Math.round(h * d)
     if (wide) { const Z = max(12.7, (24.8 * h) / w), W = (Z * w) / h, L = min(7, W - 19.2), s = (W - L - 17.6) / 2, b = (W - L - 14) / 2; this.at = { palette: { x: W / 2 - s - L - 5.9, y: 0, z: Z }, board: { x: BOARD + W / 2 - b - L - 7.4, y: 0, z: Z } }; this.words = { palette: [s, 1.35, L, Z - 1.3], board: [b, 1.35, L, Z - 1.3] }; this.cardAt = { x: BOARD, y: 0, a: 0 } }
     else { const W = max(11.3, (22.5 * w) / h), Z = (W * h) / w, m = (W - 10.4) / 2; this.at = { palette: { x: 0, y: 8.05 - Z / 2, z: Z }, board: { x: BOARD, y: 9.95 - Z / 2, z: Z } }; this.words = { palette: [m, 0.4, 10.4, 19.3], board: [m, 0.4, 10.4, 19.3] }; this.cardAt = { x: BOARD, y: 0, a: -PI / 2 } }
@@ -68,15 +69,15 @@ class App {
   /** Whatever tube is in the hand goes back to its place, as soon as it has done what it was asked to; or at once, if there is no time for that. */
   lay_(now = false) { for (const t of this.tubes) t.back(); if (now) this.hurry(); this.tube = this.inHand = null; this.dragged = false; this.hint() }
   /** What the tubes still have to do is done this moment. */
-  hurry() { for (const t of this.tubes) { const v = t.finish(); if (v) this.done.push({ t, v }) } }
+  hurry() { for (const t of this.tubes) { const v = t.finish(); if (v) (this.done.push({ t, v }), (this.spent += v)) } }
   /** A tube is in the hand from now on, and goes where the hand goes. */
-  take(t) { this.inHand = t; this.tube = null; this.dragged = false; t.hold(this.finger ? [t.home.x * 0.8, this.wide ? t.home.y * 0.8 : t.home.y + 1.2] : this.last || t.spot); this.hint() }
+  take(t) { this.inHand = t; this.tube = null; this.dragged = false; this.sound.hit('foil', 0.22, { pan: 0.3 }); t.hold(this.finger ? [t.home.x * 0.8, this.wide ? t.home.y * 0.8 : t.home.y + 1.2] : this.last || t.spot); this.hint() }
   /** The small words: as long as a tube is in the hand, they say what it does; and in the big box, what the one is called that one points at. */
   hint() {
     const h = this.inHand, o = this.box && (h || this.hover || this.tubes[this.sel]), n = o ? PIGMENTS[o.key].name + '. ' : '', w = this.state === 'pick' && this.little ? LITTLE : this.state !== 'mix' ? this.small : this.noted ? this.noted.text : h ? n + HELD : n || this.small; if ($('small').textContent !== w) $('small').textContent = w
   }
   /** Something that has to be said for a moment. */
-  note(text) { this.noted = { text, until: this.t + 4.5 }; this.sound.knock(0.2, 130, 0); this.hint() }
+  note(text) { this.noted = { text, until: this.t + 4.5 }; this.sound.thud(0.25, 110, 0.1); this.hint() }
   /** What one is told about the tubes on the table: how many of them are not in it; or, where the whole box lies there, how many are. */
   clue(c) {
     if (c.wrong === null) { const l = Object.keys(c.parts), f = l.filter((k) => PIGMENTS[k].flake).length; return `Mixed from ${COUNT[l.length]} tubes${f > 1 ? `, ${COUNT[f]} of them special` : ''}.` }
@@ -87,14 +88,17 @@ class App {
   onBoard([x, y]) { const { a } = this.cardAt, u = x - this.cardAt.x, v = y - this.cardAt.y; return [u * cos(a) + v * sin(a), -u * sin(a) + v * cos(a)] }
   // ---------------------------------------------------------------- what is said, and what can be done
   say(big, small = '', acts = []) {
-    const W = $('words'); $('lights').hidden = true; const same = $('big').textContent === big && this.small === small && !W.className; clearTimeout(this.saying); $('mix').hidden = true; if (!same) W.className = 'gone'
+    const W = $('words'); $('lights').hidden = true; const same = $('big').textContent === big && this.small === small && !W.className; clearTimeout(this.saying); $('mix').hidden = $('picks').hidden = true; if (this.state !== 'title') $('tally').hidden = true; if (!same) W.className = 'gone'
     if (!same) this.saying = setTimeout(() => { $('big').textContent = big; this.small = small; this.hint(); W.className = ''; this.put() }, still || !$('big').textContent ? 0 : 200)
-    const A = $('acts'); A.replaceChildren(...acts.map(([label, f, kind = '']) => { const b = document.createElement('button'); { const p = PICTURE[label], t = SHORT[label] || label; if (p) b.innerHTML = p + `<span>${t}</span>`; else b.textContent = t; b.setAttribute('aria-label', label); b.className = kind + (p ? ' pic' : '') } b.onclick = () => { b.blur(); f.call(this) }; return b })); this.acts = Object.fromEntries(acts.map(([l], i) => [l, A.children[i]]))
+    const A = $('acts'); A.replaceChildren(...acts.map(([label, f, kind = '']) => { const b = document.createElement('button'); { const p = PICTURE[label], t = SHORT[label] || label; if (p) b.innerHTML = p + `<span>${t}</span>`; else b.textContent = t; b.setAttribute('aria-label', label); b.className = kind + (p ? ' pic' : '') } b.onclick = () => { b.blur(); this.sound.hit('switch', 0.13, { rate: 1.9, lp: 3800, long: 0.05 }); f.call(this) }; return b })); this.acts = Object.fromEntries(acts.map(([l], i) => [l, A.children[i]]))
   }
-  go(state) { this.state = state; this.s = 0 }
+  go(state) { this.state = state; this.s = 0; document.body.dataset.state = state }
   travel(place) { this.place = place; this.trip = { from: { ...this.cam }, t: 0 }; this.put() }
   // ---------------------------------------------------------------- the title: it plays by itself until somebody takes over
-  title() { this.go('title'); this.lay(['magenta', 'yellow', 'cerulean', 'white'], false); this.demo = 1; this.past(); this.say('Mnemochrome', WHAT, [[kept.n ? 'Go on' : 'Begin', this.round, 'main'], ...(kept.today?.[0] === day() || !kept.n ? [] : [['Today’s color', () => this.round(true)]]), ...(kept.n > 1 ? [['Start over', this.over]] : [])]) }
+  title() { this.go('title'); this.form(); this.lay(['magenta', 'yellow', 'cerulean', 'white'], false); this.demo = 1; this.past(); this.say('Mnemochrome', WHAT, [[kept.n ? 'Go on' : 'Begin', this.round, 'main'], ...(kept.today?.[0] === day() || !kept.n ? [] : [['Today’s color', () => this.round(true)]]), ...(kept.n ? [['Ultra hard', () => this.round('ultra')]] : []), ...(kept.n > 1 ? [['Start over', this.over]] : [])]) }
+  /** One's own numbers: lately, and before. */
+  form() { const T = $('tally'), l = form(kept.seams), n = kept.seams.length, k = kept.seams.filter((b) => b[1] < 1).length; T.hidden = !l; if (l) T.innerHTML = `<p>${n} colors so far, ${k || 'none'} without a seam. Lately:</p>` + this.numbers(l, 'before ') }
+  numbers(l, word) { return `<ul>${l.map((x) => `<li${x.best ? ' class="best"' : x.better || (word === 'before ' && x.usual !== null && x.now < x.usual * 0.97) ? ' class="better"' : ''}><b>${x.write(x.now)}</b> ${x.unit}${x.usual === null ? '' : `<small>${word}${x.write(x.usual)}</small>`}</li>`).join('')}</ul>` }
   /** Back to the first two tubes; asked twice, for it cannot be taken back. */
   over() { const b = this.acts['Start over']; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Really from the first tube?'; return } kept.n = 0; keep(); this.round() }
   /** The last colors one has mixed, each a small board of its own: left what it was, right what it became. */
@@ -104,26 +108,28 @@ class App {
     const q = (s - 3.7) / 4.2; if (q > 0 && q < 1) { const e = ease(q), a = 2.6 - e * 8.2, r = 2.75 * (1 - 0.7 * e), p = [r * cos(a), r * 0.95 * sin(a)]; if (!knife.down) knife.put(p); else knife.want = p } else if (q >= 1) { knife.up(); this.demo = 0 }
   }
   // ---------------------------------------------------------------- a round
-  round(daily = false) { this.daily = daily === true; $('past').hidden = true; this.shine('day', true); this.demo = 0; this.knife.up(); this.go('clear'); this.wiped = this.glass.all.some((x) => x > 0) ? 0 : 1; this.say('', ''); this.travel('palette'); this.brush.on = 0; this.looks = 0 }
+  round(which = false) { this.daily = which === true; this.ultra = which === 'ultra'; $('past').hidden = $('tally').hidden = true; this.demo = 0; this.knife.up(); this.go('clear'); this.wiped = this.glass.all.some((x) => x > 0) ? 0 : 1; if (!this.wiped) this.rub(); this.say('', ''); this.travel('palette'); this.brush.on = 0; this.looks = 0 }
   start() {
-    const c = (this.now = this.daily ? today() : next(kept.n, kept.salt)), l = []; this.target = c.parts; this.mine = null; this.tint(); this.glass.clear(); this.lay(c.tubes, true, c.fresh); this.turn(1); this.first = !this.daily && kept.n === 0; this.go('look')
-    if (this.daily) l.push('The same one for everybody today.'); else if (this.first) l.push('Take your time. You can flip back to it whenever you like, but you will never see it next to your own.'); else if (c.first) l.push('From now on your whole box is on the table, for every color.'); else if (c.fresh.length) l.push(`New in your box: ${names(c.fresh)}.`)
-    if (GLEAMS[c.kind] && (this.daily || c.fresh.some((k) => PIGMENTS[k].flake) || (c.kind === 'crazy' && kept.n < 28))) l.push(GLEAMS[c.kind] + (touch ? ' Move a finger over it.' : ' Move the mouse over it.')); this.say(this.daily ? 'Today’s color.' : 'Remember this color.', l.join(' '), [['Flip it over', this.mix, 'main']])
+    const c = (this.now = this.daily ? today() : this.ultra ? ultra(kept.u || 0, kept.salt) : next(kept.n, kept.salt)), l = []; this.pair = c.lights || ['day', 'day']; this.spent = this.clock = 0; this.shine(this.pair[0], true); if (this.table.room) for (const x of new Set(this.pair)) { this.table.room.has('palette', x, true); this.table.room.has('board', x) } c.fresh.forEach((_, i) => kept.n && this.sound.welcome(0.9 + i * 0.28)); this.target = c.parts; this.mine = null; this.tint(); this.glass.clear(); this.lay(c.tubes, true, c.fresh); this.turn(1); this.first = !this.daily && !this.ultra && kept.n === 0; this.go('look')
+    if (this.daily) l.push('The same one for everybody today.'); else if (this.first) l.push('Take your time. You can flip back to it whenever you like, but you will never see it next to your own.'); else if (c.lights) l.push(`You see it ${LIGHTS[c.lights[0]].said}, and you will mix it ${LIGHTS[c.lights[1]].said}.`); else if (c.first) l.push('From now on your whole box is on the table, for every color.'); else if (c.fresh.length) l.push(`New in your box: ${names(c.fresh)}.`)
+    if (GLEAMS[c.kind] && (this.daily || c.fresh.some((k) => PIGMENTS[k].flake) || (c.kind === 'crazy' && !c.lights && kept.n < 28))) l.push(GLEAMS[c.kind] + (touch ? ' Move a finger over it.' : ' Move the mouse over it.')); this.say(this.daily ? 'Today’s color.' : 'Remember this color.', l.join(' '), [['Flip it over', this.mix, 'main']])
   }
   /** The palette is turned over. What has gone over its edge stays behind on the table; meanwhile the room grows dark and only the glass is lit, so nobody sees the two side by side; and in the dark a gap opens between them. */
-  turn(to) { this.turning = { from: this.flip, to, t: 0 }; this.sound.whoosh(0.85) }
+  turn(to) { this.turning = { from: this.flip, to, t: 0 }; this.sound.whoosh(0.85); this.sound.hit('land', 0.10, { rate: 0.8, lp: 2600 }) }
   mix(there = false) {
-    if (there !== true) this.turn(0); this.go('mix'); this.ring.on = 0; const how = touch ? 'Tap a tube to take it. Stir with your finger.' : 'Click a tube to take it. Stir with the left button, scrape with the right.'
-    this.say('Mix it.', this.first || (kept.n === 1 && !this.looks) ? how : this.clue(this.now), [['Look at the color', this.peek], ['Spray it', this.pick, 'main'], ['Gather', this.collect], ['Slice off half', this.halve], ['Undo', this.undo], ['Wipe clean', this.wipe], ...(this.wide ? [] : [[this.scrape ? 'Knife' : 'Scraper', this.other]])]); this.can()
+    if (there !== true) { this.turn(0); if (this.pair[1] !== this.light) this.shine(this.pair[1], true) } this.go('mix'); this.ring.on = 0; const how = touch ? 'Tap a tube to take it. Stir with your finger.' : 'Click a tube to take it. Stir with the left button, scrape with the right.'
+    this.say('Mix it.', this.first || (kept.n === 1 && !this.looks) ? how : this.clue(this.now) + (this.now.lights ? ` You saw it ${LIGHTS[this.pair[0]].said}.` : ''), [['Look at the color', this.peek], ['Spray it', this.pick, 'main'], ['Gather', this.collect], ['Slice off half', this.halve], ['Undo', this.undo], ['Wipe clean', this.wipe], ...(this.wide ? [] : [[this.scrape ? 'Knife' : 'Scraper', this.other]])]); this.can()
   }
-  peek() { if (this.state !== 'mix') return; this.knife.up(); this.lay_(true); this.looks++; this.turn(1); this.go('look'); this.say('Remember this color.', '', [['Flip it over', this.mix, 'main']]) }
+  peek() { if (this.state !== 'mix') return; this.knife.up(); this.lay_(true); this.looks++; this.turn(1); if (this.pair[0] !== this.light) this.shine(this.pair[0], true); this.go('look'); this.say('Remember this color.', '', [['Flip it over', this.mix, 'main']]) }
 /** Knife or scraper: one is in the hand, the other lies there. */
-  other() { this.scrape = !this.scrape; this.sound.clink(this.scrape); const b = this.acts.Scraper || this.acts.Knife, l = this.scrape ? 'Knife' : 'Scraper'; if (b) { b.innerHTML = PICTURE[l] + `<span>${l}</span>`; b.setAttribute('aria-label', l) } }
+  other() { this.scrape = !this.scrape; this.sound.hit('tool', 0.34, { rate: this.scrape ? 0.85 : 1.05, pan: -0.4 }); this.sound.hit('edge', 0.10, { at: 0.06, pan: -0.3 }); const b = this.acts.Scraper || this.acts.Knife, l = this.scrape ? 'Knife' : 'Scraper'; if (b) { b.innerHTML = PICTURE[l] + `<span>${l}</span>`; b.setAttribute('aria-label', l) } }
   /** Where the other tool lies, beside the glass. */
   get rest() { const idle = (this.knife.down && !this.sweeps ? this.knife.tool.name === 'scraper' : this.scrape || !!this.sweeps) ? 'knife' : 'scraper', far = this.aim ? 0.35 : 0; return { idle, x: -6.72, y: idle === 'knife' ? -0.5 : -0.95, a: -PI / 2, scale: 0.52 * (1 + far * 0.12), lift: far } }
   aims([x, y]) { return this.wide && abs(x + 6.72) < 1.15 && y < 0.35 && y > -5.6 }
-  undo() { this.hurry(); const l = this.done.pop(); if (!l) return; this.glass.undo(l.t.k, l.v); l.t.used -= l.v; this.can() }
-  wipe() { this.wiping = 0; this.done = []; for (const t of this.tubes) t.jobs = [] }
+  undo() { this.hurry(); const l = this.done.pop(); if (!l) return; this.spent -= l.v; this.sound.hit('blob', 0.2, { rate: 1.4 }); this.glass.undo(l.t.k, l.v); l.t.used -= l.v; this.can() }
+  wipe() { this.wiping = 0; this.rub(); this.done = []; for (const t of this.tubes) t.jobs = [] }
+  /** A cloth goes over the glass. */
+  rub() { const S = this.sound; S.hit('cloth', 0.55, { pan: -0.4 }); S.hit('cloth', 0.45, { at: 0.20, pan: 0.2, rate: 1.1 }); S.hit('squeak', 0.16, { at: 0.12, pan: 0.1 }) }
   /** Which buttons make sense right now. */
   can() { if (this.state !== 'mix') return; const much = this.glass.on.reduce((a, b) => a + b, 0), set = (l, on) => { const b = this.acts[l]; if (b && b.disabled === on) b.disabled = !on }; set('Spray it', much > ENOUGH); set('Undo', this.done.length > 0); set('Wipe clean', much > 0.02); set('Gather', much > 0.05); set('Slice off half', much > 0.1) }
   /** The scraper goes round by itself and brings everything on the glass together in the middle. */
@@ -147,7 +153,7 @@ class App {
     const { ring: r, glass: g } = this, in_ = () => g.inside(r.x, r.y, r.r).reduce((p, q) => p + q, 0); if (!r.found && (g.weighed || 0) > this.asked) { for (const q of [1.5, 2.2, 3.2]) { r.r = q; [r.x, r.y] = g.heap(q); if (in_() > ENOUGH) break } r.found = true }                 // it looks for the best pile by itself, and grows until there is enough in it
     r.on += ((r.found ? 1 : 0) - r.on) * 0.2; const b = this.acts['Take this'], much = in_() > ENOUGH; if (b && b.disabled === much) b.disabled = !much; r.much = much; const little = r.found && !much; if (little !== this.little) { this.little = little; this.hint() }
   }
-  load() { const { ring: r, glass: g } = this; if (this.state !== 'pick' || !r.much) return; const s = g.inside(r.x, r.y, r.r); this.mine = Object.fromEntries(this.keys.map((k, i) => [k, s[i]]).filter(([k, v]) => k && v > 0)); this.go('load'); this.say('', ''); const b = this.brush; Object.assign(this.card, { wet: 1, cover: 1, off: 0 }); this.tint(); this.card.clean(); Object.assign(b, { on: 1, full: 0, x: 8, y: 8, a: 0.5 }) }
+  load() { const { ring: r, glass: g } = this; if (this.state !== 'pick' || !r.much) return; const s = g.inside(r.x, r.y, r.r); this.mine = Object.fromEntries(this.keys.map((k, i) => [k, s[i]]).filter(([k, v]) => k && v > 0)); this.go('load'); this.say('', ''); if (this.light !== this.pair[0]) this.shine(this.pair[0], true); const b = this.brush; Object.assign(this.card, { wet: 1, cover: 1, off: 0 }); this.tint(); this.card.clean(); Object.assign(b, { on: 1, full: 0, x: 8, y: 8, a: 0.5 }) }
   loading(dt) {
     const { glass, brush: b, s } = this
     const r = this.ring; r.on *= 1 - dt * 3; b.want = [r.x + 0.75, r.y + 0.7]; if (s > 0.35 && s < 1.6) { glass.suck(r.x, r.y, r.r, dt * 2.6, dt * 7, s > 0.65 ? exp(-dt * 6.5) : 1); b.full = ease((s - 0.5) / 1.0); b.sway = 1 - ease(s / 1.6) }
@@ -163,21 +169,33 @@ class App {
     if (card.off >= 1) { card.cover = 0; this.pulling = false; this.pull = null; this.seam() }
   }
   seam() {
-    const d = (this.result = apart(this.target, this.mine)), v = verdict(d); this.go('seam'); this.say('', ''); kept.seams.push([this.daily ? -1 : kept.n, +d.all.toFixed(2), this.looks + 1, shade(this.target), shade(this.mine)]); kept.seams = kept.seams.slice(-200); if (this.daily) kept.today = [day(), +d.all.toFixed(2)]; else kept.n++; keep(); setTimeout(() => this.state === 'seam' && this.sound.halves(d.all), still ? 50 : 900)
-    clearTimeout(this.telling); this.telling = setTimeout(() => { if (this.state !== 'seam') return; this.told = [v.head, [v.steps, v.say, this.first ? 'One step is the smallest difference an eye can see.' : this.looks ? `You looked ${this.looks + 1} times.` : 'From a single look.'].filter(Boolean).join(' ')]; this.say(...this.told, [['Next color', this.round, 'main'], ['Same one again', this.again]]); setTimeout(() => this.recipes(), 230) }, still ? 200 : 1500)
+    const d = (this.result = apart(this.target, this.mine, this.pair[0])), v = verdict(d), board = [this.daily ? -1 : this.ultra ? -2 : kept.n, +d.all.toFixed(2), this.looks + 1, shade(this.target), shade(this.mine), Math.round(this.clock), +this.spent.toFixed(2)]; this.go('seam'); this.say('', '')
+    this.count = tally(board, kept.seams); kept.seams.push(board); kept.seams = kept.seams.slice(-300); if (this.daily) kept.today = [day(), board[1]]; else if (this.ultra) kept.u = (kept.u || 0) + 1; else kept.n++; keep(); setTimeout(() => { if (this.state !== 'seam') return; this.sound.seam(d.all); if (this.count.best) this.sound.better(1.5) }, still ? 50 : 900)
+    clearTimeout(this.telling); this.telling = setTimeout(() => { if (this.state !== 'seam') return; this.told = [v.head, [v.steps.replace(/\.$/, this.now.lights ? ` ${LIGHTS[this.pair[0]].said}.` : '.'), v.say, this.first ? 'One step is the smallest difference an eye can see.' : '', this.count.said, this.looks ? `You looked ${this.looks + 1} times.` : 'From a single look.'].filter(Boolean).join(' ')]; this.say(...this.told, this.after()); setTimeout(() => this.recipes(), 230) }, still ? 200 : 1500)
   }
-  again() { if (!this.daily) kept.n = max(0, kept.n - 1); keep(); this.round(this.daily) }
-  recipes() {
-    const M = $('mix'), of = (k) => (PIGMENTS[k].flake ? `linear-gradient(115deg, ${seen(look({ [k]: 1 })).map((c) => hex(c)).join(', ')})` : shade({ [k]: 1 })), bar = (name, parts) => `<div><span class="of">${name}</span><div class="bar">${recipe(parts).map((r) => `<i style="flex:${r.share.toFixed(4)};background:${of(r.key)}" title="${r.name}"></i>`).join('')}</div><span class="names">${recipe(parts).filter((r) => r.share > 0.02).map((r) => r.name).join(', ')}</span></div>`
-    $('lights').hidden = false; if (this.table.room) for (const l of Object.keys(LIGHTS)) this.table.room.has('board', l); this.shine('day', true); M.innerHTML = bar('What it was mixed from', this.target) + bar('Yours', this.mine); M.hidden = false
+  after() { return [['Next color', () => this.round(this.ultra ? 'ultra' : false), 'main'], ...(this.table.room ? [['On real things', this.real]] : []), ['Same one again', this.again]] }
+  // ---------------------------------------------------------------- the two colors on real things
+  real() { if (!this.told || this.state !== 'seam') return; this.go('things'); this.split = null; this.thing = THINGS[kept.thing] ? kept.thing : 'car'; this.dawn = 0; this.see_(this.thing); this.sound.whoosh(0.5, 0.06) }
+  /** Shows one of them. */
+  see_(name) {
+    if (this.thing !== name || this.split === null) this.dawn = min(this.dawn, 0.12); this.thing = kept.thing = name; keep(); const { room } = this.table, rect = this.things.fit(name, innerWidth, innerHeight, this.top); this.split = rect[0] + rect[2] * THINGS[name].at[0]; for (const k of Object.keys(THINGS)) this.things.has(k, this.light, room); for (const l of Object.keys(LIGHTS)) this.things.has(name, l, room)
+    this.say(THINGS[name].on, 'Drag the line: left of it is the color you were after, right of it is yours.', [['Next color', () => this.round(this.ultra ? 'ultra' : false), 'main'], ['Back to the board', this.board]]); setTimeout(() => { if (this.state !== 'things') return; $('lights').hidden = $('picks').hidden = false; for (const b of $('picks').children) b.setAttribute('aria-pressed', b.dataset.thing === name) }, 230)
+  }
+  board() { this.go('seam'); this.s = 99; this.dawn = 0.1; this.say(...this.told, this.after()); setTimeout(() => this.state === 'seam' && this.recipes(true), 230) }
+  /** Where a picture begins on a phone: under the words. */
+  get top() { return this.wide ? 0 : 2.75 * this.unit }
+  again() { if (this.ultra) kept.u = max(0, kept.u - 1); else if (!this.daily) kept.n = max(0, kept.n - 1); keep(); this.round(this.ultra ? 'ultra' : this.daily) }
+  recipes(same = false) {
+    const M = $('mix'), of = (k) => (PIGMENTS[k].flake ? `linear-gradient(115deg, ${seen(look({ [k]: 1 })).map((c) => hex(c)).join(', ')})` : shade({ [k]: 1 })), bar = (name, parts, names = true) => `<div><span class="of">${name}</span><div class="bar">${recipe(parts).map((r) => `<i style="flex:${r.share.toFixed(4)};background:${of(r.key)}" title="${r.name}"></i>`).join('')}</div>${names ? `<span class="names">${recipe(parts).filter((r) => r.share > 0.02).map((r) => r.name).join(', ')}</span>` : ''}</div>`
+    $('lights').hidden = false; if (this.table.room) for (const l of Object.keys(LIGHTS)) { this.table.room.has('board', l); this.things.has(THINGS[kept.thing] ? kept.thing : 'car', this.pair[0], this.table.room) } if (!same) this.shine(this.pair[0], true); $('tally').innerHTML = this.numbers(this.count.l, 'usually '); $('tally').hidden = false; M.innerHTML = bar('What it was mixed from', this.target) + bar('Yours', this.mine, recipe(this.mine).filter((r) => r.share > 0.02).map((r) => r.key).sort().join() !== Object.keys(this.target).sort().join()); M.hidden = false
   }
   /** Switches the light over the finished board. What the two colors look like in it is worked out anew from all their bands, so a match can hold there or come apart. */
   shine(to, still_ = false) {
-    if (this.light !== to) this.lit = { from: this.light, to, t: 0 }; this.light = to; document.body.dataset.light = to; for (const b of $('lights').children) b.setAttribute('aria-pressed', b.dataset.light === to); if (still_) return
-    this.sound.knock(0.16, 780, 0.12); const n = apartIn(to, this.target, this.mine), day = this.result.all, w = to === 'day' ? null : lit(LIGHTS[to].said, day, n); $('big').textContent = w ? w.head : this.told[0]; $('small').textContent = w ? w.small : this.told[1]; clearTimeout(this.ring_); this.ring_ = setTimeout(() => this.state === 'seam' && this.sound.halves(n), 350)
+    if (this.light !== to) { this.lit = { from: this.light, to, t: 0 }; if (still_) this.sound.light(to) } this.light = to; document.body.dataset.light = to; for (const b of $('lights').children) b.setAttribute('aria-pressed', b.dataset.light === to); if (still_) return
+    this.sound.light(to); if (this.state !== 'seam') return; const n = apartIn(to, this.target, this.mine), day = this.result.all, w = to === this.pair[0] ? null : lit(LIGHTS[to].said, day, n, LIGHTS[this.pair[0]].said); $('big').textContent = w ? w.head : this.told[0]; $('small').textContent = w ? w.small : this.told[1]; clearTimeout(this.ring_); this.ring_ = setTimeout(() => this.state === 'seam' && this.sound.seam(n), to === 'tube' ? 1250 : 750)
   }
   shining(dt) {
-    const k = this.lit, { table: T } = this, room = T.room; let lights = null; this.dawn = min(1, this.dawn + dt / (still ? 0.01 : 1.4)); if (k && !(k.t === 0 && room && !room.has(this.place || 'palette', k.to) && (k.wait = (k.wait || 0) + dt) < 4)) k.t = min(1, k.t + dt / (still ? 0.01 : LASTS[k.to]))
+    const k = this.lit, { table: T } = this, room = T.room; let lights = null; this.dawn = min(1, this.dawn + dt / (still ? 0.01 : 1.4)); if (k && !(k.t === 0 && room && !(this.state === 'things' ? this.things.has(this.thing, k.to, room) : room.has(this.place || 'palette', k.to)) && (k.wait = (k.wait || 0) + dt) < 4)) k.t = min(1, k.t + dt / (still ? 0.01 : LASTS[k.to]))
     const flame = this.light === 'candle' && !still, n = flame ? 0.5 + 0.5 * sin(this.t * 7.3 + 2 * sin(this.t * 2.1)) * sin(this.t * 3.1 + 1) : 0.5, bright = ease(this.dawn) * (flame ? 1 - 0.09 * n - 0.05 * sin(this.t * 11.3) * sin(this.t * 1.7) : 1); T.flame += (n - T.flame) * 0.25; if (k) { lights = [[k.from, GOES(k.t), LIGHTS[k.from].rgb], [k.to, COMES[k.to](k.t), LIGHTS[k.to].rgb]].filter((l) => l[1] > 0.001); if (k.t >= 1) this.lit = null }
     const key = [this.light, bright.toFixed(3), this.place, !!k].join(); if (key === this.shone && !k) return; this.shone = key; T.lit(lights?.length ? lights : [[this.light, 1, LIGHTS[this.light].rgb]], this.place || 'palette', bright); if (k || this.seen_ !== this.light) { this.seen_ = this.light; this.tint() }
   }
@@ -189,7 +207,7 @@ class App {
   hands() {
     const { knife } = this
     canvas.addEventListener('pointermove', (e) => {
-      this.to = [e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5]; const p = this.view(e); this.last = p; this.finger = e.pointerType === 'touch'
+      this.to = [e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5]; const p = this.view(e); this.last = p; this.finger = e.pointerType === 'touch'; if (this.state === 'things') { if (this.sliding) this.split = max(8, min(innerWidth - 8, e.clientX)); canvas.style.cursor = 'ew-resize'; return }
       if (this.tube && !this.inHand && hypot(p[0] - this.from[0], p[1] - this.from[1]) > 0.7) { this.tube.let(); this.inHand = this.tube; this.dragged = true } if (this.inHand) { if (this.inHand.pressed) for (const c of e.getCoalescedEvents?.() || []) this.inHand.hold(this.nozzle(this.view(c))); this.inHand.hold(this.nozzle(p)) } else if (this.tube) { /* it is only being pressed where it lies */ } else if (this.state === 'spray' && this.auto === undefined) { const q = this.tip(e); if (this.mist) this.mist = q; else this.brush.want = this.lift_(e) } else if (this.state === 'pick') { if (e.pointerType !== 'touch' || e.buttons) { this.ring.x = max(-5.2, min(5.2, p[0])); this.ring.y = max(-5.2, min(5.2, p[1])); this.ring.found = true } } else if (this.pull) this.card.off = max(0, min(1, this.pull.off + (this.pull.b - this.onBoard(p)[1]) / (CARD.b * 1.05)))
       else if (this.hot()) { if (knife.down) for (const c of e.getCoalescedEvents?.() || []) knife.want = this.view(c); knife.want = p }
       if (!touch) canvas.style.cursor = this.cursor(p)
@@ -201,6 +219,7 @@ class App {
       if (this.demo) { this.demo = 0; knife.up(); this.lay_() }
       if (this.state === 'spray' && this.auto === undefined) return void (this.mist = this.tip(e))
       if (this.state === 'pick') { if (max(abs(p[0]), abs(p[1])) < 5.6) { this.ring.x = p[0]; this.ring.y = p[1]; this.ring.found = true; this.picking(); if (e.pointerType !== 'touch') this.load() } return }
+      if (this.state === 'things') { this.sliding = true; this.split = max(8, min(innerWidth - 8, e.clientX)); return }
       if (this.state === 'peel') return void (this.pull = { b: this.onBoard(p)[1], off: this.card.off, t: this.t })
       if (!this.hot()) return
       const t = e.button !== 2 && this.under(p), h = this.inHand
@@ -210,21 +229,22 @@ class App {
       if (max(abs(p[0]), abs(p[1])) < 6.4) knife.put(p, e.button === 2 || this.scrape ? SCRAPER : KNIFE)
     })
     for (const k of ['pointerup', 'pointercancel']) canvas.addEventListener(k, (e) => {
-      const t = this.tube, h = this.inHand
+      this.sliding = false; const t = this.tube, h = this.inHand
       if (h && this.dragged) { if (!h.pressed && e.timeStamp - this.since < 300) this.take(h); else { if (!h.pressed && this.onGlass(h.hand)) h.squeeze(); this.lay_() } }                 // a quick one is a click, only that the hand was on its way already; otherwise it was carried here, and gives here
       else if (h) h.let(); else if (t) { if (t.jobs.some((j) => j.gave)) { t.let(); this.tube = null } else { t.jobs = []; this.take(t) } } else if (this.pull) { if (this.t - this.pull.t < 0.25 && abs(this.card.off - this.pull.off) < 0.03) this.pulling = true; this.pull = null } else if (this.mist) this.mist = null; else knife.up()
     })
     canvas.addEventListener('wheel', (e) => { if (this.state === 'pick') this.ring.r = max(0.6, min(3.2, this.ring.r * exp(-e.deltaY * 0.0011))) }, { passive: true })
     for (const [k, l] of Object.entries(LIGHTS)) { const b = document.createElement('button'); b.textContent = l.name; b.dataset.light = k; b.onclick = () => { b.blur(); this.shine(k) }; $('lights').append(b) }
+    for (const [k, t] of Object.entries(THINGS)) { const b = document.createElement('button'); b.textContent = t.name; b.dataset.thing = k; b.onclick = () => { b.blur(); this.sound.hit('switch', 0.13, { rate: 1.9, lp: 3800, long: 0.05 }); this.see_(k) }; $('picks').append(b) }
     addEventListener('contextmenu', (e) => e.preventDefault())
     addEventListener('keydown', (e) => {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return; const main = document.querySelector('button.main:not(:disabled)'), n = '123456789'.indexOf(e.key)
-      if (e.key === ' ' && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); if (this.state === 'mix') this.peek(); else if (this.state === 'look') this.mix(); else if (this.state === 'spray') this.auto ??= 0; else main?.click() } else if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') { if (this.state === 'spray') this.auto ??= 0; else main?.click() } else if (n >= 0 && this.hot() && this.tubes[n]) { if (this.inHand) this.lay_(); this.tubes[n].squeeze() } else if (e.key.startsWith('Arrow') && this.hot()) { e.preventDefault(); this.choose(e.key) } else if (e.key === 'c' && this.hot() && this.tubes[this.sel]) { if (this.inHand) this.lay_(); this.tubes[this.sel].squeeze() } else if (e.key === 'x' && this.hot() && !knife.down) this.stirs = 0; else if (e.key === 'z') this.undo(); else if (e.key === 's' && this.hot()) this.other(); else if (e.key === 'm') $('snd').click(); else if (e.key === 'Escape') this.lay_(); else if (e.key === 'l' && !$('lights').hidden) { const k = Object.keys(LIGHTS); this.shine(k[(k.indexOf(this.light) + 1) % k.length]) }
+      if (e.key === ' ' && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); if (this.state === 'mix') this.peek(); else if (this.state === 'look') this.mix(); else if (this.state === 'spray') this.auto ??= 0; else main?.click() } else if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') { if (this.state === 'spray') this.auto ??= 0; else main?.click() } else if (n >= 0 && this.hot() && this.tubes[n]) { if (this.inHand) this.lay_(); this.tubes[n].squeeze() } else if (e.key.startsWith('Arrow') && this.state === 'things') { e.preventDefault(); const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key] || 0; this.split = max(8, min(innerWidth - 8, this.split + d * innerWidth * 0.03)) } else if (e.key.startsWith('Arrow') && this.hot()) { e.preventDefault(); this.choose(e.key) } else if (e.key === 'c' && this.hot() && this.tubes[this.sel]) { if (this.inHand) this.lay_(); this.tubes[this.sel].squeeze() } else if (e.key === 'x' && this.hot() && !knife.down) this.stirs = 0; else if (e.key === 'z') this.undo(); else if (e.key === 's' && this.hot()) this.other(); else if (e.key === 'm') $('snd').click(); else if (e.key === 'Escape') this.lay_(); else if (e.key === 'l' && !$('lights').hidden) { const k = Object.keys(LIGHTS); this.shine(k[(k.indexOf(this.light) + 1) % k.length]) }
     })
     addEventListener('keyup', (e) => { if (e.key === 'x' && this.stirs !== undefined) { this.stirs = undefined; knife.up() } const t = this.tubes[e.key === 'c' ? this.sel : '123456789'.indexOf(e.key)]; if (t?.pressed && t !== this.inHand) t.let() })
   }
   /** For hands without a mouse: the arrow keys go from tube to tube. */
-  choose(key) { const n = this.tubes.length, far = this.box ? 12 : 1, along = this.wide ? { ArrowDown: 1, ArrowUp: -1, ArrowRight: far, ArrowLeft: -far } : { ArrowRight: 1, ArrowLeft: -1, ArrowDown: far, ArrowUp: -far }; this.sel = this.sel < 0 ? 0 : (this.sel + along[key] + n) % n; this.sound.knock(0.08, 500, 0); this.hint() }
+  choose(key) { const n = this.tubes.length, far = this.box ? 12 : 1, along = this.wide ? { ArrowDown: 1, ArrowUp: -1, ArrowRight: far, ArrowLeft: -far } : { ArrowRight: 1, ArrowLeft: -1, ArrowDown: far, ArrowUp: -far }; this.sel = this.sel < 0 ? 0 : (this.sel + along[key] + n) % n; this.sound.hit('switch', 0.10, { rate: 2.1, long: 0.04 }); this.hint() }
   hot() { return (this.state === 'mix' || this.state === 'title') && this.flip < 0.02 && !this.demo && !this.sweeps && !this.cut }
   onGlass([x, y]) { return max(abs(x), abs(y)) < this.glass.rim }
   /** Where the nozzle belongs: where the hand points; only under a finger that carries it, a little further up, where one can see it. */
@@ -235,10 +255,16 @@ class App {
   cursor(p) { return this.state === 'spray' || this.state === 'pick' ? 'none' : this.state === 'peel' ? (this.pull ? 'grabbing' : 'grab') : !this.hot() ? 'default' : this.inHand ? 'none' : this.tube ? 'grabbing' : this.under(p) || this.aims(p) ? 'grab' : max(abs(p[0]), abs(p[1])) < 5.9 ? 'none' : 'default' }
   // ---------------------------------------------------------------- what one hears
   hear(dt) {
-    const { sound: S, knife: k, card } = this; if (!S.c) return; const live = 0.6 + 0.4 * sin(this.t * 7.3) * sin(this.t * 3.1), give = this.tubes.reduce((a, t) => max(a, t.flows ? t.press : 0), 0), v = k.down ? k.speed : 0, sc = k.tool.name === 'scraper'
-    S.play('squeeze', 0.30 * give * live, 0.85 + 0.35 * live); S.play(sc ? 'scraper' : 'knife', min(sc ? 0.34 : 0.2, v * (sc ? 0.011 : 0.0062)), 0.75 + min(v, 60) / 95, 0.02); S.play(sc ? 'knife' : 'scraper', 0); S.play('air', this.mist ? 0.13 : 0, 1, 0.02)
-    const pull = max(0, card.off - (this.was || 0)) / max(dt, 1e-3); this.was = card.off; S.play('tape', this.state === 'peel' ? min(0.5, pull * 0.6) * (0.35 + 0.65 * Math.random()) : 0, 0.8 + min(1, pull) * 0.5, 0.012); S.play('cloth', this.wiping !== undefined || (this.state === 'clear' && this.wiped < 1) ? 0.16 : 0)
-    for (const t of this.tubes) { if (t.high && t.lift < 0.06) { t.high = false; S.knock(0.13, 300, 0) } else if (t.lift > 0.4) t.high = true }
+    const { sound: S, knife: k, card, glass: g } = this; if (!S.c) return; const W = (this.cam.z * this.w) / this.h, pan = (x) => max(-0.7, min(0.7, ((x - this.cam.x) / W) * 1.3)), v = k.down ? k.speed : 0, sc = k.tool.name === 'scraper', on = k.at && max(abs(k.at[0]), abs(k.at[1])) < g.rim + 0.2, p = k.at ? pan(k.at[0]) : 0, go = min(1, v / 45)
+    if (k.down && (this.felt = (this.felt || 0) + 1) % 3 === 0) this.depth = g.inside(k.at[0], k.at[1], 0.9).reduce((a, b) => a + b, 0) / 2.5; const wet = min(1, (this.depth || 0) / 0.05)                 // how thick the paint lies under the blade
+    if (k.down !== this.held_ && !this.demo) { if (k.down) wet > 0.3 ? S.hit('blob', 0.15, { pan: p, lp: 3200 }) : S.hit('tool', 0.10, { rate: 1.6, pan: p, lp: 4200, long: 0.1 }); else if (wet > 0.3) S.hit('blob', 0.13, { pan: p, rate: 1.3, lp: 5000 }) } this.held_ = k.down
+    // tubes: a press begins with a small sound, and as long as it goes on there is more of it now and then
+    let give = 0; for (const t of this.tubes) { if (t.flows) { give = 1; if (!t.sings) { t.sings = 0.001; S.hit('drop', 0.24, { pan: pan(t.at.x), rate: 1 + 0.2 * Math.random() }) } else if ((t.sings += dt) > (t.again || 0.16)) { S.hit('squirt', 0.30 + 0.1 * Math.random(), { pan: pan(t.at.x), rate: 0.85 + 0.25 * Math.random(), lp: 4200 }); t.again = t.sings + 0.34 + 0.3 * Math.random() } } else { t.sings = 0; t.again = 0 } if (t.high && t.lift < 0.06) { t.high = false; S.hit('foil', 0.09, { rate: 0.8, lp: 3000, pan: 0.4 }); S.thud(0.12, 128, 0.07) } else if (t.lift > 0.4) t.high = true }
+    const load = this.state === 'load' && this.s > 0.35 && this.s < 1.5; S.bed('wet', load ? 0.30 : max(wet * (0.12 * min(1, v / 2) + 1.75 * go ** 0.75), give * 0.12), { rate: load ? 1.5 : give && !v ? 0.62 : 0.72 + go * 0.45, pan: load ? pan(this.ring.x) : p, lp: give && !v ? 1500 : 1500 + 5600 * go })
+    S.bed('steel', on ? (1 - wet) ** 2 * go * (this.sweeps ? 0.42 : sc ? 0.85 : 0.26) : 0, { rate: sc ? 0.72 + 0.25 * go : 1.0 + 0.2 * go, pan: p, lp: 2400 + 5200 * go }); S.bed('spray', this.mist ? 0.40 : 0, { pan: this.brush.on ? pan(this.brush.x) : 0, lp: 9500 })
+    const pull = max(0, card.off - (this.was || 0)) / max(dt, 1e-3); this.was = card.off; S.bed('tape', this.state === 'peel' ? min(0.85, pull * 1.15) : 0, { at: card.off, rate: 0.9 + min(1, pull) * 0.25, grain: 0.09 })
+    // the room itself, very softly: birds outside by day, the tube hums, the candle crackles
+    const L = this.light, calm = this.lit ? 0 : 1, quiet = 1 - 0.6 * (this.table.spot || 0); S.bed('birds', L === 'day' && this.table.room ? 0.055 * calm * quiet : 0, { grain: 2.4, wet: 1.4, pan: -0.5, at: (this.t % 40) / 40 }); S.bed('hum', L === 'tube' ? 0.050 * calm : 0, { grain: 0.8, wet: 0.2 }); S.bed('crackle', L === 'candle' ? 0.10 * calm : 0, { grain: 0.7, pan: 0.5 })
   }
   // ---------------------------------------------------------------- one moment
   frame(dt) {
@@ -246,20 +272,21 @@ class App {
     if (this.demo) this.play()
     if (this.stirs !== undefined) { const a = (this.stirs += dt * 6.5), r = 0.55 + 1.85 * abs(sin(a * 0.137)), p = [r * cos(a), r * sin(a)]; if (!knife.down) knife.put(p, this.scrape ? SCRAPER : KNIFE); else knife.want = p }                 // for hands without a mouse: as long as the key is held, it stirs
     if (this.trip) { const k = this.trip, to = this.at[this.place]; k.t += dt / (still ? 0.01 : 1.0); const e = ease(k.t); for (const i of ['x', 'y', 'z']) cam[i] = k.from[i] + (to[i] - k.from[i]) * e; if (k.t >= 1) this.trip = null }
-    if (this.turning) { const k = this.turning; k.t += dt / (still ? 0.01 : 0.85); { const was = this.flip; this.flip = k.from + (k.to - k.from) * ease(k.t); if (was < 0.5 && this.flip >= 0.5 && this.glass.tear()) this.glass.tidy(0, 0.2) } if (k.t >= 1) { this.turning = null; this.sound.knock(0.42, 105, 0.5) } }
-    if (this.state === 'clear') { if (this.wiped < 1) { this.wiped = min(1, this.wiped + dt * 2.2); glass.wipe(-8 + this.wiped * 16, 0, 0.96, -0.28) } else if (!this.trip) this.start() }
+    if (this.turning) { const k = this.turning; k.t += dt / (still ? 0.01 : 0.85); { const was = this.flip; this.flip = k.from + (k.to - k.from) * ease(k.t); if (was < 0.5 && this.flip >= 0.5 && this.glass.tear()) this.glass.tidy(0, 0.2) } if (k.t >= 1) { this.turning = null; this.sound.hit('land', 0.46, { rate: 0.64 }); this.sound.thud(0.42, 64, 0.2) } }
+    if (this.state === 'look' || this.state === 'mix' || this.state === 'pick') this.clock += this.passed || dt; if (this.state === 'clear') { if (this.wiped < 1) { this.wiped = min(1, this.wiped + dt * 2.2); glass.wipe(-8 + this.wiped * 16, 0, 0.96, -0.28) } else if (!this.trip) this.start() }
     if (this.wiping !== undefined) { this.wiping += dt * 2.2; glass.wipe(-8 + this.wiping * 16, 0, 0.96, -0.28); if (this.wiping >= 1) { this.wiping = undefined; glass.clear(); for (const t of this.tubes) t.used = 0 } }
     this.shining(dt); if (this.cut) this.halving(dt); if (this.sweeps) this.collecting(); if (this.state === 'load') this.loading(dt); else if (this.state === 'pick') this.picking(); else if (this.state === 'spray' && !this.trip) this.spraying(dt); else if (this.state === 'peel') this.peeling(dt); else if (this.state === 'mix' && (this.tick = (this.tick || 0) + 1) % 10 === 0) this.can()
     if (this.tube && !this.inHand && !this.tube.pressed && this.t - this.pressing > 0.3) this.tube.squeeze()                    // held where it lies, it goes to its own spot and gives
     { const l = this.last || [0, 0], w = this.seen || l; this.rush += (hypot(l[0] - w[0], l[1] - w[1]) / max(dt, 1e-3) - this.rush) * (1 - exp(-dt * 20)); this.seen = l }
     if (this.dragged && this.inHand && !this.inHand.pressed && this.t - this.pressing > 0.3 && this.rush < 5 && this.onGlass(this.inHand.hand)) this.inHand.squeeze()                 // carried with the button down, it gives as soon as the hand slows down
-    for (const t of this.tubes) { const v = t.step(dt); if (v && this.state === 'mix') this.done.push({ t, v }) }
+    for (const t of this.tubes) { const v = t.step(dt); if (v && this.state === 'mix') (this.done.push({ t, v }), (this.spent += v)) }
     { const o = this.last && !this.tube && !this.inHand && this.hot() ? this.under(this.last) || null : null; this.aim = !!(this.last && this.hot() && !this.tube && !this.inHand && this.aims(this.last)); if (o !== this.hover) { this.hover = o; if (this.box) this.hint() } if (this.noted && this.t > this.noted.until) { this.noted = null; this.hint() } }
     if (!touch && this.inHand) { const t = this.inHand, c = t.jobs.length && !t.pressed ? 'crosshair' : 'none'; if (canvas.style.cursor !== c) canvas.style.cursor = c }                 // busy somewhere else, it cannot show where the hand is
     knife.step(dt); glass.settle(this.t); this.hear(dt)
     if (b.on) { const w = b.want || [b.x, b.y], e = 1 - exp(-dt * (this.mist ? 26 : 9)), dx = (w[0] - b.x) * e; b.x += dx; b.y += (w[1] - b.y) * e; b.sway += (max(-1, min(1, dx * 6)) - b.sway) * 0.1; b.lift += ((this.mist ? 0.55 : 0.8) - b.lift) * e }
     const sweep = this.state === 'seam' && !still ? 0.75 * sin(min(this.s, 7) * 1.5) * (1 - ease((this.s - 4) / 3)) : 0; for (const i of [0, 1]) this.lean[i] += (this.to[i] * 0.5 + 0.1 * sin(this.t * (0.23 + 0.11 * i)) + (i ? 0.3 : 1) * sweep - this.lean[i]) * (1 - exp(-dt * 3.5)); table.lean = [this.lean[0], -this.lean[1]]
     const W = (cam.z * this.w) / this.h; table.view = [cam.x, cam.y, W, cam.z]; table.flip = this.flip; table.places = [...(cam.x - W / 2 < 26 ? ['palette'] : []), ...(cam.x + W / 2 > 22 ? ['board'] : [])]
+    { const on = this.state === 'things', D = $('line'); if (D.hidden === on) D.hidden = !on; if (on) { D.style.transform = `translateX(${this.split}px)`; const r = this.things.fit(this.thing, innerWidth, innerHeight, this.top); D.style.top = max(0, r[1]) + 'px'; D.style.height = min(innerHeight, r[1] + r[3]) - max(0, r[1]) + 'px'; table.t += dt; this.things.draw(canvas, table, { thing: this.thing, split: this.split, here: this.card.here, yours: this.card.yours, lights: table.lights, bright: ease(this.dawn), top: this.top }); return } }
     table.draw(glass, dt, (T) => {
       if (cam.x + W / 2 > BOARD - 11 && this.mine) card.draw(T, this.cardAt)
       if (cam.x - W / 2 < 16) {
@@ -282,9 +309,9 @@ async function start() {
   const first = Object.assign(Object.create(App.prototype), { scale: 1, tubes: [], place: 'palette' }); first.layout(); $('big').textContent = 'Mnemochrome'; $('small').textContent = WHAT; $('words').className = ''; const wait = setTimeout(() => ($('acts').textContent = 'Unpacking the tubes.'), 900)
   await Promise.race([document.fonts.load('640 40px Archivo'), new Promise((r) => setTimeout(r, 1500))]); await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)))
   const gl = context(canvas); if (!gl) { clearTimeout(wait); $('acts').textContent = ''; return void ($('small').textContent = 'This needs a graphics card, and your browser can’t reach one right now (WebGL 2).') }
-  const P = { glass: Glass.programs(gl), table: Table.programs(gl), card: Card.programs(gl) }
+  const P = { glass: Glass.programs(gl), table: Table.programs(gl), card: Card.programs(gl), things: Things.programs(gl) }
   await Promise.all([compiled(Object.values(P).flatMap((x) => Object.values(x))), ...['620 90px Archivo', '400 34px Archivo'].map((f) => document.fonts.load(f))])
   const room = new Room(gl, (innerWidth * min(devicePixelRatio || 1, 2)) / 24 > 44), there = await Promise.race([room.wait('palette', 'day'), new Promise((r) => setTimeout(r, 9000))]).catch(() => false)
-  clearTimeout(wait); $('acts').textContent = ''; const app = (window.app = new App(gl, P)); if (there) app.furnish(room); else document.body.classList.add('plain'); let last = performance.now(); const loop = (t) => { requestAnimationFrame(loop); const dt = min(0.05, (t - last) / 1000); last = t; if (dt > 0) app.frame(dt) }; requestAnimationFrame(loop)
+  clearTimeout(wait); $('acts').textContent = ''; const app = (window.app = new App(gl, P)); if (there) app.furnish(room); else document.body.classList.add('plain'); let last = performance.now(); const loop = (t) => { requestAnimationFrame(loop); const dt = min(0.05, (t - last) / 1000); app.passed = min(1, (t - last) / 1000); last = t; if (dt > 0) app.frame(dt) }; requestAnimationFrame(loop)
 }
 start()

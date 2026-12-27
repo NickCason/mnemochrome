@@ -73,25 +73,26 @@ const inOrder = (keys) => BOX.filter((k) => keys.includes(k)), kindOf = (parts) 
 /** The n-th of those one plays for oneself, from 0. tubes: what lies on the table; fresh: which of them for the first time; wrong: how many are not in it, or null where the whole box lies there. */
 export function next(n, salt = 0) {
   if (n < WAY.length) { const { parts, wrong = [] } = WAY[n], had = new Set(WAY.slice(0, n).flatMap((w) => [...Object.keys(w.parts), ...(w.wrong || [])])), tubes = inOrder([...Object.keys(parts), ...wrong]); return { n, parts, tubes, wrong: wrong.length, fresh: tubes.filter((k) => !had.has(k)), kind: kindOf(parts) } }
-  const m = n - WAY.length, { parts } = colour(salt + n * 104729, plan(m), n * 137.508 + salt); return { n, parts, tubes: BOX, wrong: null, fresh: [], kind: kindOf(parts), first: m === 0 }
+  const m = n - WAY.length, { parts } = colour(salt + n * 104729, plan(m), n * 137.508 + salt); return { n, parts, tubes: BOX, wrong: null, fresh: [], kind: kindOf(parts), first: m === 0, ...(m > 23 && m % 3 === 2 ? { lights: PAIRS[Math.floor(m / 3) % PAIRS.length] } : {}) }
 }
+/** Ultra hard: one sees the color in one light and has to mix it in another. The pairs take turns. */
+const PAIRS = [['day', 'lamp'], ['lamp', 'day'], ['day', 'candle'], ['tube', 'lamp'], ['candle', 'day'], ['day', 'tube'], ['lamp', 'tube'], ['candle', 'tube'], ['tube', 'day'], ['lamp', 'candle'], ['tube', 'candle'], ['candle', 'lamp']]
+export const ultra = (u, salt = 0) => ({ ...next(WAY.length + 3 + u, salt + 5), first: false, n: u, lights: PAIRS[u % PAIRS.length] })
 /** The one of today, the same for everybody: a few tubes, two of them too many. */
 export const day = (d = new Date()) => Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 864e5) - 20813 // the first was 26 December 2026
 const WEEK = [[1, 2], [0, 3], [1, 3], [0, 3], [2, 3], [0, 3], [1, 3]]
 export const today = (d) => { const n = day(d), [effects, paints] = WEEK[((n % 7) + 7) % 7], { parts } = colour(n * 7919 + 31, { effects, paints }, n * 137.508 + 20); return { parts, tubes: inOrder([...Object.keys(parts), ...decoys(parts, 2)]), wrong: 2, fresh: [], kind: kindOf(parts), day: n } }
 
-/** How far apart the two are, in steps an eye can just see, and in what. Where flakes are in it, seen under three angles; and coarse ones are counted. */
-export function apart(parts, mine) {
-  if (!gleams(parts) && !gleams(mine)) { const here = toLab(mix(parts)), yours = toLab(mix(mine)); return { ...steps(here, yours), here, yours } }
-  return angles(look(parts), look(mine))
+/** How far apart the two are, in steps an eye can just see, and in what; in daylight, or for an eye that is used to another light. Where flakes are in it, seen under three angles; and coarse ones are counted. */
+export function apart(parts, mine, light = 'day') {
+  const l = LIGHTS[light], day = light === 'day'
+  if (!gleams(parts) && !gleams(mine)) { const here = day ? toLab(mix(parts)) : labIn(mix(parts), l), yours = day ? toLab(mix(mine)) : labIn(mix(mine), l); return { ...steps(here, yours), here, yours } }
+  return day ? angles(look(parts), look(mine)) : angles(look(parts, nextTo(l)), look(mine, nextTo(l)))
 }
 function angles(p, q) {
   const a = seen(p).map(rgbLab), b = seen(q).map(rgbLab), all = a.map((x, i) => steps(x, b[i])), mean = (k) => all.reduce((s, x) => s + x[k], 0) / 3, glitter = (q.spark[1] - p.spark[1]) * 22
   return { all: Math.sqrt(all.reduce((s, x) => s + x.all * x.all, 0) / 3 + glitter * glitter), light: mean('light'), vivid: mean('vivid'), hue: mean('hue'), glitter, here: a[1], yours: b[1], angles: all.map((x) => x.all), C1: all[1].C1, C2: all[1].C2, h1: all[1].h1, h2: all[1].h2 }
 }
-/** The same in another light: how many steps the two are apart there, for an eye that is used to it. */
-export function apartIn(light, parts, mine) {
-  const l = LIGHTS[light]; if (light === 'day') return apart(parts, mine).all
-  return gleams(parts) || gleams(mine) ? angles(look(parts, nextTo(l)), look(mine, nextTo(l))).all : steps(labIn(mix(parts), l), labIn(mix(mine), l)).all
-}
+/** Only the number. */
+export const apartIn = (light, parts, mine) => apart(parts, mine, light).all
 export const judge = apart

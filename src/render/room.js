@@ -8,7 +8,7 @@ export const SHINE = {
   tube: { of: [['tube', [1.05, 1.05, 1.05], 0]], to: () => [-0.25, 0.87] },
   candle: { of: [['flameA', [1.5, 1.35, 1.15], 0], ['flameB', [1.5, 1.35, 1.15], 0]], to: (p) => (p === 'board' ? [0.86, 0.29] : [0.9, -0.12]), near: (p) => [...CANDLE[p], 8.6, 0.62] }
 }
-const LEAVES = 'leaves', TAKEN = 1 // which taking of the pictures this is: browsers keep them, and only a new number makes them look again
+const LEAVES = 'leaves', TAKEN = 2 // which taking of the pictures this is: browsers keep them, and only a new number makes them look again
 export class Room {
   constructor(gl, fine) { Object.assign(this, { gl, fine, all: new Map(), bad: false }); this.none = this._tex(1, 1, new Uint8Array([0, 0, 0])) }
   _tex(w, h, data) {

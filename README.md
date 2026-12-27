@@ -12,8 +12,8 @@ Every round brings other tubes: quinacridones, cadmiums, phthalo, earths, and no
 
 ## How to play
 
-- **Hold a tube** to squeeze paint out where you want it. A tap gives a dab.
-- **Stir** with the left mouse button or a finger. **Scrape** with the right mouse button, or take the scraper: it leaves the glass bare, and pushes paint over the edge when there is too much. *Gather* brings everything together in one spot.
+- **Click a tube** to take it, then press on the glass where you want the paint. The shortest click leaves a drop; the longer you press, the faster it flows, and it draws a line if you move. Click beside the glass to put the tube back. Pressed where it lies, a tube squeezes onto a spot of its own.
+- **Stir** with the left mouse button or a finger. **Scrape** with the right mouse button, or take the scraper: it leaves the glass bare, and pushes paint over the edge when there is too much. *Gather* brings everything together in one spot, *Slice off half* cuts it in two and shoves one half away.
 - **Spray it** asks which paint: put the circle on the pile you want. Only what lies inside it goes into the airbrush.
 - **Space** flips the palette, **1 to 5** squeeze the tubes, **X** stirs, **S** changes to the scraper, **Z** takes back what you squeezed last, **M** turns the sound off.
 

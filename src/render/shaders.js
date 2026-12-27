@@ -54,7 +54,7 @@ export const GROUND_F = `${COMMON}${PLACE_}void main(){vec2 p=x-uGlass.xy,l=vec2
     s=mix(s,vec3(.13,.22,.19)*(1.+1.5*smoothstep(-.10,.0,e)),smoothstep(.0,.02,d));c=mix(c,s*(1.-.38*abs(uFlip.y)),smoothstep(uPx,-uPx,e));}
   o=vec4(c,1.);}`
 
-export const TABLE_F = `${COMMON}${PAINT}${PLACE_}uniform sampler2D uA,uB,uHigh,uLow,uGround;uniform vec2 uSize;uniform vec3 uBack,uBackF,uBackB;uniform float uBackG;      // size: of the field that can carry paint; back: the colour on the other side, and how it gleams
+export const TABLE_F = `${COMMON}${PAINT}${PLACE_}uniform sampler2D uA,uB,uHigh,uLow,uGround,uTA,uTB;uniform float uFresh;uniform vec2 uSize;uniform vec3 uBack,uBackF,uBackB;uniform float uBackG;      // size: of the field that can carry paint; back: the colour on the other side, and how it gleams
 void main(){vec2 p0=x-uGlass.xy,l=vec2(-.62,.66);vec3 h0=onto(p0),c=texelFetch(uGround,ivec2(gl_FragCoord.xy),0).rgb;vec2 g=h0.xy;float d=box(g,uGlass.zw,.35),in_=smoothstep(uPx,-uPx,d*h0.z);
   // the other side: a board, painted all over but for its rim, with a roller
   if(uFlip.x<=0.){float e=box(g,uGlass.zw-.02,.33)*h0.z;if(e<uPx){vec3 s=vec3(.47,.46,.45)*(1.+.05*(noise(g*vec2(5.,60.))-.5)+.04*(fbm(g*3.)-.5));float on=smoothstep(uPx,-uPx,box(g,uGlass.zw-.42,.05)*h0.z+.012*(noise(g*30.)-.5)),dip=noise(g*26.)-noise(g*26.+.18);
@@ -71,6 +71,7 @@ void main(){vec2 p0=x-uGlass.xy,l=vec2(-.62,.66);vec3 h0=onto(p0),c=texelFetch(u
     c*=1.-.50*smoothstep(0.,.8,under)*smoothstep(.03,.0,H.x);                                 // its shadow
     if(H.x>.0002){
       vec4 a=vec4(0.),b=vec4(0.);for(int i=0;i<4;i++){vec2 k=u+e*.55*vec2(i<2?-1.:1.,i==0||i==2?-1.:1.);a+=textureLod(uA,k,0.)*.25;b+=textureLod(uB,k,0.)*.25;}
+      if(uFresh>0.){vec4 ta=textureLod(uTA,u,0.),tb=textureLod(uTB,u,0.);float c=min(1.,dot(ta,vec4(1.))+dot(tb.xyz,vec3(1.)));a=a*(1.-c)+ta*H.x;b=vec4(b.xyz*(1.-c)+tb.xyz*H.x,0.);}                    // fresh paint covers what lies below it
       vec2 s=vec2(0.);for(int i=0;i<4;i++){vec2 k=vec2(i<2?-1.:1.,i==0||i==2?-1.:1.);s+=k*textureLod(uHigh,u+e*k,0.).y;}s/=2.*cm;                                                  // how the surface slopes
       // near its edge thick paint is round: there the slope is taken over a wider stretch
       vec2 q0=1./vec2(textureSize(uLow,0)),w=vec2(textureLod(uLow,u+vec2(q0.x,0.),0.).x-textureLod(uLow,u-vec2(q0.x,0.),0.).x,textureLod(uLow,u+vec2(0.,q0.y),0.).x-textureLod(uLow,u-vec2(0.,q0.y),0.).x)/(uSize*q0*2.);

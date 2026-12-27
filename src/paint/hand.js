@@ -14,30 +14,36 @@ export class Rope {
     }
   }
 }
-/** A tube of paint: lies at home until somebody presses it; then it comes along with the hand and lays its rope where the nozzle is. */
+/** How much has come out of a tube after so many seconds of pressing, if a whole second of full flow is one: it begins with drops, and flows faster the longer it is pressed. */
+export const flowed = (s) => (s < 1.1 ? 0.12 * s + 0.4 * s * s : 0.616 + (s - 1.1))
+/** A tube of paint: lies at home until somebody takes it. In the hand it goes where the hand goes, and lays its rope wherever it is pressed; pressed where it lies, it goes to a spot of its own and gives until it is let go. */
 export class Tube {
-  constructor(glass, k, key, home, spot, rate = 1.25, dab = 0.2) { Object.assign(this, { glass, k, key, home, spot, rate, dab, at: { ...home }, lift: 0, press: 0, used: 0, held: false, auto: 0, r: 0.27, a: Math.random() * TAU, rho: 0.05, out: 1, rest: 0, last: null, gave: 0 }) }
+  constructor(glass, k, key, home, spot, rate = 1.25, drop = 0.02) { Object.assign(this, { glass, k, key, home, spot, rate, drop, at: { ...home }, lift: 0, press: 0, used: 0, hand: null, pressed: false, auto: 0, since: 0, r: 0.27, a: Math.random() * TAU, rho: 0.05, out: 1, last: null, gave: 0, giving: false }) }
   get full() { return Math.max(0.3, 1 - this.used / 16) }
-  /** Somebody takes it. at: where the hand wants the nozzle; without it, it goes to its own spot. */
-  take(at = null) { this.held = this.giving = true; this.hand = at; this.auto = 0; this.last = null; this.gave = 0; this.rho = 0.05; this.out = 1 }
-  /** Let go: after a mere tap it still gives a dab. Says nothing; what it gave stands in gave. */
-  drop() { this.held = false; if (this.gave < this.dab) this.auto = this.dab - this.gave }
-  get busy() { return this.held || this.auto > 0 }
-  /** One moment. Says true once it is done giving. */
+  get away() { return !!this.hand || this.pressed || this.auto > 0 }
+  /** The hand has it, and wants its nozzle here. */
+  hold(p) { this.hand = p }
+  /** Puts it back. */
+  back() { this.let(); this.hand = null }
+  /** Presses it, right where it is held; or, without a hand, over its own spot. */
+  squeeze() { if (this.pressed) return; Object.assign(this, { pressed: true, giving: true, since: 0, auto: 0, gave: 0, last: null, rho: 0.03, out: 1 }) }
+  /** Lets go of it: after the shortest tap there is still a drop. */
+  let() { if (!this.pressed) return; this.pressed = false; if (this.gave < this.drop) this.auto = this.drop - this.gave }
+  /** One moment. Says true once it is done giving; how much it was stands in gave. */
   step(dt) {
-    const goal = this.busy ? this.hand || this.spot : null, { at, home } = this, e = 1 - Math.exp(-dt * (this.busy ? 15 : 9)), to = goal ? { x: goal[0], y: goal[1], a: home.a + (home.a < -1 ? 0.18 : -0.22) } : home
-    at.x += (to.x - at.x) * e; at.y += (to.y - at.y) * e; at.a += (to.a - at.a) * e; this.lift += ((goal ? 0.9 : 0) - this.lift) * e
-    const over = goal && Math.hypot(at.x - goal[0], at.y - goal[1]) < 0.4 && Math.max(Math.abs(at.x), Math.abs(at.y)) < this.glass.rim - 0.35; this.press += ((over ? 1 : 0) - this.press) * (1 - Math.exp(-dt * 12))
-    if (over && this.press > 0.3) { let v = this.rate * this.press * dt; if (!this.held) (v = Math.min(v, this.auto)), (this.auto -= v), this.auto < 1e-3 && (this.auto = 0); this._lay(v) } else this.last = null
-    if (this.giving && !this.busy) { this.giving = false; return this.gave > 0 }
+    const goal = this.hand || (this.pressed || this.auto > 0 ? this.spot : null), { at, home } = this, e = 1 - Math.exp(-dt * (this.hand ? 26 : goal ? 15 : 9)), to = goal ? { x: goal[0], y: goal[1], a: home.a + (home.a < -1 ? 0.18 : -0.22) } : home
+    at.x += (to.x - at.x) * e; at.y += (to.y - at.y) * e; at.a += (to.a - at.a) * e; this.lift += ((goal ? (this.pressed ? 0.55 : 0.9) : 0) - this.lift) * e
+    const over = goal && Math.hypot(at.x - goal[0], at.y - goal[1]) < 0.3 && Math.max(Math.abs(at.x), Math.abs(at.y)) < this.glass.rim - 0.3, on = over && (this.pressed || this.auto > 0); this.press += ((on ? 1 : 0) - this.press) * (1 - Math.exp(-dt * 16))
+    if (on) { let v = this.rate * (flowed(this.since + dt) - flowed(this.since)); this.since += dt; if (!this.pressed) (v = Math.min(Math.max(v, 0.012 * dt * 60 * this.drop * 8), this.auto)), (this.auto -= v), this.auto < 1e-4 && (this.auto = 0); this._lay(v) } else { this.last = null; if (!this.pressed && this.auto > 0 && this.hand && !over && Math.hypot(at.x - goal[0], at.y - goal[1]) < 0.3) this.auto = 0 }
+    if (this.giving && !this.pressed && !(this.auto > 0)) { this.giving = false; return this.gave > 0 }
     return false
   }
-  /** Lays so much of its rope: along the way when the hand goes on, round and round where it stays. */
+  /** Lays so much of its rope: along the way when the hand goes on, round and round where it stays. It begins as a small drop. */
   _lay(volume) {
-    const { r, at, glass } = this, was = this.last || [at.x, at.y], way = Math.hypot(at.x - was[0], at.y - was[1]), whole = 0.86 * Math.PI * r * r, long = Math.max(volume / whole, way), thin = Math.sqrt(volume / long / (0.86 * Math.PI)), n = Math.max(1, Math.ceil(long / 0.034)), curl = Math.max(0, 1 - way / Math.max(volume / whole, 1e-6))
+    const { at, glass } = this, r = Math.min(this.r, Math.max(0.1, 0.92 * Math.cbrt(this.gave + volume))), was = this.last || [at.x, at.y], way = Math.hypot(at.x - was[0], at.y - was[1]), whole = 0.86 * Math.PI * r * r, long = Math.max(volume / whole, way), thin = Math.sqrt(volume / long / (0.86 * Math.PI)), n = Math.max(1, Math.ceil(long / 0.034)), curl = Math.max(0, 1 - way / Math.max(volume / whole, 1e-6)) * Math.min(1, this.gave / 0.09)
     for (let i = 1; i <= n; i++) {
-      const s = i / n, q = Math.max(this.rho, 0.17), ds = (long / n) * curl; this.a += ds / q; this.rho += (this.out * (r * 1.72) * ds) / (TAU * q); if (this.rho > 0.9) this.out = -1; else if (this.rho < 0.05) this.out = 1; if (curl < 0.2) this.rho *= 0.94
-      glass.squeeze(this.k, volume / n, was[0] + (at.x - was[0]) * s + this.rho * Math.cos(this.a) * curl, was[1] + (at.y - was[1]) * s + this.rho * Math.sin(this.a) * curl, Math.max(0.1, thin))
+      const s = i / n, q = Math.max(this.rho, 0.17), ds = (long / n) * curl; this.a += ds / q; this.rho += (this.out * (r * 1.72) * ds) / (TAU * q); if (this.rho > 0.9) this.out = -1; else if (this.rho < 0.03) this.out = 1; if (curl < 0.2) this.rho *= 0.94
+      glass.squeeze(this.k, volume / n, was[0] + (at.x - was[0]) * s + this.rho * Math.cos(this.a) * curl, was[1] + (at.y - was[1]) * s + this.rho * Math.sin(this.a) * curl, Math.max(0.09, thin))
     }
     this.last = [at.x, at.y]; this.gave += volume; this.used += volume
   }
@@ -59,13 +65,18 @@ export class Knife {
   get want() { return this.last || this.path.at(-1) || this.at }
   /** Sets it down at once, right here. */
   put(p, tool = KNIFE) { if (tool.name !== this.tool.name) this.a += tool.name === 'scraper' ? PI / 2 : -PI / 2; Object.assign(this, { tool, at: [...p], path: [], last: null, mid: null, next: null, lifting: false, down: true, fresh: true, way: [0, 0] }) }
-  /** Lifts it, once it has arrived where it was led. */
-  up() { if (!this.down) return; if (this.last) this.path.push([...this.last]); this.last = this.mid = null; this.lifting = true }
+  /** Lifts it. It stays where it is, but for the last centimeter it may still be behind; only when it works by itself does it go its way to the end. */
+  up(whole = false) { if (!this.down) return; if (this.last) this.path.push([...this.last]); this.last = this.mid = null; this.lifting = true; if (!whole) this._cut(1.1, true) }
+  /** Behind by more than so much? Then what is too much is left out: from the front, so that it catches up with the hand; or, when the hand has let go, from the end. */
+  _cut(most, end = false) {
+    let l = this.at, s = 0; const d = this.path.map((p) => { const w = hypot(p[0] - l[0], p[1] - l[1]); l = p; return w }), all = d.reduce((a, b) => a + b, 0); if (all <= most) return
+    if (end) { let i = 0; while (i < d.length && s + d[i] <= most) s += d[i++]; this.path.length = i } else { let i = d.length; while (i > 1 && s + d[i - 1] <= most) s += d[--i]; this.path.splice(0, i) }
+  }
   /** Which way the handle points. */
   get handle() { return this.tool.name === 'scraper' ? this.a - PI / 2 : this.a }
   /** One moment. Says how far it went on the glass. */
-  step(dt, fastest = 48) {
-    const { glass } = this; if (!this.at) return 0
+  step(dt, fastest = 95) {
+    const { glass } = this; if (!this.at) return 0; if (this.down && !this.lifting) this._cut(4.5)
     let rest = 0, l = this.at; for (const p of this.path) (rest += hypot(p[0] - l[0], p[1] - l[1])), (l = p)
     this.lift += ((this.down ? 0 : 0.8) - this.lift) * (1 - exp(-dt * 22)); let go = rest * (1 - exp(-dt * (this.lifting ? 40 : 24))); if (this.down) go = min(go, fastest * dt); this.speed += (go / max(dt, 1e-3) - this.speed) * (1 - exp(-dt * 10)); let went = 0; const turn = (dt * 1.9) / max(go, 1e-3)              // turn: so much the wrist can turn on every centimetre of this moment; evenly, for a blade that turns in jerks leaves ripples
     if (this.down && this.fresh) { this.fresh = false; glass.way = 0 }

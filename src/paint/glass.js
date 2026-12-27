@@ -3,7 +3,7 @@
 // Lengths in centimetres. The glass lies in a field a little larger than itself; whatever is pushed over its edge falls down there and pools on the table.
 import { Program, texture, target, bind, QUAD, Readback } from '../gl/gl.js'
 
-export const DROP = 0.16 // how far it goes down at the edge of the glass, as thick paint feels it
+export const DROP = 0.42 // how far it goes down at the edge of the glass, as thick paint feels it
 const HEAD = `uniform sampler2D uA,uB;uniform vec2 uSize;in vec2 vUv;layout(location=0) out vec4 a;layout(location=1) out vec4 b;
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
@@ -63,33 +63,39 @@ void main(){p=ivec2(gl_FragCoord.xy);n=textureSize(uA,0);r=gl_FragCoord.xy-uAt;a
     vec4 a1=texelFetch(uA,u,0),b1=texelFetch(uB,u,0);float h1=thick(a1,b1),d=h1-h;vec2 m=r+vec2(o)*.5;float q=dot(m,out_),w=foot(m);if(h>0.&&h1>0.)swap(a1,b1,h1,w*uRoll.y*thin(max(h,h1)));
     float c=dot(vec2(o),out_)*sign(q)*w*uRoll.z*smoothstep(uBlade.x-.34*uBlade.w,uBlade.x-.02*uBlade.w,abs(q)),hd=c>0.?h:h1,f=c*hd*smoothstep(.01,.16,hd)-d*uClose*smoothstep(.34,.18,off(m)/uBlade.w)*smoothstep(.2,-.4,uAhead*dot(m,uEdge)/uBlade.y)*smoothstep(.001,.012,min(h,h1));                    // f: what this spot gives
     if(f<0.&&h1>0.){A-=a1*(f/h1);B-=b1*(f/h1);}else if(f>0.&&h>0.){A-=a0*(f/h);B-=b0*(f/h);}
-    f=min(.14*max(0.,abs(d)-stands(.5*(h+h1),uStiff)/uBlade.w),.13*max(h,h1))*smoothstep(.30,.08,off(m)/uBlade.w);if(f<=0.)continue;if(d>0.){A+=a1*(f/h1);B+=b1*(f/h1);}else{A-=a0*(f/h);B-=b0*(f/h);}}
+    f=min(.14*max(0.,abs(d)-stands(.5*(h+h1),uStiff)/uBlade.w),.09*max(h,h1))*smoothstep(.30,.08,off(m)/uBlade.w);if(f<=0.)continue;if(d>0.){A+=a1*(f/h1);B+=b1*(f/h1);}else{A-=a0*(f/h);B-=b0*(f/h);}}
   // before a scraper, what is piled too high gets out of the way along its edge, towards the nearer end, and round it
-  if(uFlee>0.&&near<1.)for(int i=0;i<2;i++){ivec2 o=ivec2(round(out_*(i==0?12.:-12.))),u=p+o;if(!within(u))continue;vec2 m=r+vec2(o)*.5;float s=uAhead*dot(m,uEdge)/uBlade.w,q=dot(m,out_),w=smoothstep(-.35,-.15,s)*smoothstep(.95,.6,s)*smoothstep(uBlade.x+.45*uBlade.w,uBlade.x+.15*uBlade.w,abs(q))*smoothstep(0.,14.,abs(q));if(w<=0.)continue;
-    vec4 a1=texelFetch(uA,u,0),b1=texelFetch(uB,u,0);float h1=thick(a1,b1);if(dot(vec2(o),out_)*sign(q)>0.){float f=w*.24*max(0.,h-uFlee);if(f>0.){A-=a0*(f/h);B-=b0*(f/h);}}else{float f=w*.24*max(0.,h1-uFlee);if(f>0.){A+=a1*(f/h1);B+=b1*(f/h1);}}}
+  if(uFlee>0.)for(int i=0;i<2;i++){ivec2 o=ivec2(round(out_*(i==0?12.:-12.))),u=p+o;if(!within(u))continue;vec2 m=r+vec2(o)*.5;float s=uAhead*dot(m,uEdge)/uBlade.w,q=dot(m,out_),w=smoothstep(-.35,-.15,s)*smoothstep(.85,.5,s)*smoothstep(uBlade.x+.35*uBlade.w,uBlade.x+.10*uBlade.w,abs(q))*smoothstep(0.,14.,abs(q));if(w<=0.)continue;
+    vec4 a1=texelFetch(uA,u,0),b1=texelFetch(uB,u,0);float h1=thick(a1,b1);if(dot(vec2(o),out_)*sign(q)>0.){float f=w*.20*max(0.,h-uFlee);if(f>0.){A-=a0*(f/h);B-=b0*(f/h);}}else{float f=w*.20*max(0.,h1-uFlee);if(f>0.){A+=a1*(f/h1);B+=b1*(f/h1);}}}
   // ahead of the blade the heap gives way while it is pushed: in larger steps, or it would only grow into a tower there, and in a tower all colours become one
   if(uFar>0&&uAhead*dot(r,uEdge)/uBlade.w>-.25)for(int i=0;i<4;i++){ivec2 o=(i==0?ivec2(1,0):i==1?ivec2(-1,0):i==2?ivec2(0,1):ivec2(0,-1))*uFar,u=p+o;if(!within(u))continue;vec2 m=r+vec2(o)*.5;float s=uAhead*dot(m,uEdge)/uBlade.w,w=smoothstep(-.10,.16,s)*smoothstep(1.0,.55,off(m)/uBlade.w);if(w<=0.)continue;
-    vec4 a1=texelFetch(uA,u,0),b1=texelFetch(uB,u,0);float h1=thick(a1,b1),d=h1-h,f=w*min(.06*max(0.,abs(d)-stands(.5*(h+h1),uStiff*.7)*float(uFar)/uBlade.w),.11*max(h,h1));if(f<=0.)continue;if(d>0.){A+=a1*(f/h1);B+=b1*(f/h1);}else{A-=a0*(f/h);B-=b0*(f/h);}}
+    vec4 a1=texelFetch(uA,u,0),b1=texelFetch(uB,u,0);float h1=thick(a1,b1),d=h1-h,f=w*min(.06*max(0.,abs(d)-stands(.5*(h+h1),uStiff*.7)*float(uFar)/uBlade.w),.06*max(h,h1));if(f<=0.)continue;if(d>0.){A+=a1*(f/h1);B+=b1*(f/h1);}else{A-=a0*(f/h);B-=b0*(f/h);}}
   float w=foot(r);if(w>0.&&uStick.x>0.){vec4 X,Y;ivec2 u=p-uOrg;trade(a0,b0,texelFetch(uFilmA,u,0),texelFetch(uFilmB,u,0),w,X,Y);A-=X;B-=Y;}
   put(A,B);}`
 // A rope of paint, laid down bit by bit.
 const SQUEEZE = HEAD + `uniform vec4 uP,uAddA,uAddB;void main(){                            // P: where, how thick the rope, how much of it (as height)
   vec2 x=(vUv-.5)*uSize-uP.xy;float r=length(x)/uP.z,k=r<1.?1.-r*r:0.;k*=mix(1.,sqrt(max(k,0.)),.35);put(texelFetch(uA,ivec2(gl_FragCoord.xy),0)+uAddA*k*uP.w,texelFetch(uB,ivec2(gl_FragCoord.xy),0)+uAddB*k*uP.w);}`
+// What was squeezed out last covers what lies below it, until the knife goes through. The heights know nothing of that; a picture of its own says which fresh paint one sees where, as shares, and how completely it covers.
+const COVER = `uniform sampler2D uTA,uTB;uniform vec2 uSize;in vec2 vUv;layout(location=0) out vec4 a;layout(location=1) out vec4 b;`
+const FRESH = COVER + `uniform vec4 uP,uAddA,uAddB;void main(){vec2 x=(vUv-.5)*uSize-uP.xy;float r=length(x)/uP.z,c=smoothstep(1.,.86,r);a=mix(texelFetch(uTA,ivec2(gl_FragCoord.xy),0),uAddA,c);b=mix(texelFetch(uTB,ivec2(gl_FragCoord.xy),0),uAddB,c);}`
+const STIR = COVER + BLADE + `uniform vec2 uFrom;uniform float uAhead;void main(){vec2 d=uAt-uFrom,p=gl_FragCoord.xy,r=p-uFrom-d*clamp(dot(p-uFrom,d)/max(dot(d,d),1e-4),0.,1.);float o=off(r)/uBlade.w,k=1.-smoothstep(.12,.04,o)*1.;if(uAhead*dot(r,uEdge)>0.)k*=1.-smoothstep(.34,.14,o);a=texelFetch(uTA,ivec2(p),0)*k;b=texelFetch(uTB,ivec2(p),0)*k;}`
+const FADE = COVER + `uniform vec4 uMulA,uMulB;uniform vec3 uC;void main(){float k=uC.z>0.?smoothstep(.9,1.,length((vUv-.5)*uSize-uC.xy)/uC.z):0.;a=texelFetch(uTA,ivec2(gl_FragCoord.xy),0)*mix(uMulA,vec4(1.),k);b=texelFetch(uTB,ivec2(gl_FragCoord.xy),0)*mix(uMulB,vec4(1.),k);}`
 // A cloth goes over it; a trace stays behind, and soon that is gone too.
 const WIPE = HEAD + `uniform vec4 uP;void main(){vec2 x=(vUv-.5)*uSize;float d=dot(x-uP.xy,uP.zw),s=noise(vec2(dot(x,vec2(-uP.w,uP.z))*9.,d*.4)),k=smoothstep(.5,-.5,d);k=1.-k*mix(.985,.90,s*s);a=textureLod(uA,vUv,0.)*k;b=textureLod(uB,vUv,0.)*k;}`
 // All of it is drawn to the middle, turning, and becomes one.
 const GATHER = HEAD + `uniform vec4 uTrueA,uTrueB;uniform vec3 uG;void main(){vec2 x=(vUv-.5)*uSize;float r=length(x);vec2 q=x*(1.+uG.x);float c=cos(uG.y*exp(-r*.35)),s=sin(uG.y*exp(-r*.35));q=vec2(c*q.x-s*q.y,s*q.x+c*q.y);
   vec2 u=q/uSize+.5;vec4 a0=vec4(0.),b0=vec4(0.);for(int i=0;i<4;i++){float k=float(i)*1.5708+r;vec2 o=vec2(cos(k),sin(k))*.05/uSize;a0+=textureLod(uA,u+o,0.)*.25;b0+=textureLod(uB,u+o,0.)*.25;}
   float in_=step(max(abs(u.x-.5),abs(u.y-.5)),.5),h=thick(a0,b0)*in_;a=mix(a0*in_,uTrueA*h,uG.z);b=vec4(mix(b0.xyz*in_,uTrueB.xyz*h,uG.z),0.);}`
+const TIDY = HEAD + RIM + `uniform float uKeep;void main(){float k=ground((vUv-.5)*uSize)<-.5*${DROP}?uKeep:1.;a=texelFetch(uA,ivec2(gl_FragCoord.xy),0)*k;b=texelFetch(uB,ivec2(gl_FragCoord.xy),0)*k;}`
 const SUCK = HEAD + `uniform vec3 uC,uG;void main(){vec2 x=(vUv-.5)*uSize-uC.xy;float r=length(x)/uC.z;a=texelFetch(uA,ivec2(gl_FragCoord.xy),0);b=texelFetch(uB,ivec2(gl_FragCoord.xy),0);if(r>=1.)return;float w=smoothstep(1.,.3,r),c=cos(uG.y*w),s=sin(uG.y*w);vec2 q=x*(1.+uG.x*w);q=vec2(c*q.x-s*q.y,s*q.x+c*q.y);
   vec2 u=(q+uC.xy)/uSize+.5;float k=mix(1.,uG.z,smoothstep(1.,.93,r));a=textureLod(uA,u,0.)*k;b=textureLod(uB,u,0.)*k;}`
 // Left alone, a heap that is too steep slumps, over the edge of the glass too; and what is sharper than thick paint can be grows a little rounder. Where the glass is dry it only goes when pushed: so an edge stays an edge.
-const SLUMP = HEAD + RIM + `uniform float uRound,uMuch;uniform int uFar;uniform vec4 uKnife;uniform sampler2D uLow;void main(){ivec2 p=ivec2(gl_FragCoord.xy),n=textureSize(uA,0);float c=uSize.x/float(n.x);vec4 a0=texelFetch(uA,p,0),b0=texelFetch(uB,p,0),A=a0,B=b0;a=a0;b=b0;if(!within(p))return;vec2 l0=textureLod(uLow,vUv,0.).xy;if(l0.x<=0.)return;                                     // low: how high it lies round about, and how soft it is
+const SLUMP = HEAD + RIM + `uniform float uRound,uMuch,uTall;uniform int uFar;uniform vec4 uKnife;uniform sampler2D uLow;void main(){ivec2 p=ivec2(gl_FragCoord.xy),n=textureSize(uA,0);float c=uSize.x/float(n.x);vec4 a0=texelFetch(uA,p,0),b0=texelFetch(uB,p,0),A=a0,B=b0;a=a0;b=b0;if(!within(p))return;vec2 l0=textureLod(uLow,vUv,0.).xy;if(l0.x<=1e-4)return;                                     // low: how high it lies round about, and how soft it is
   float h=thick(a0,b0),g=ground((vUv-.5)*uSize),moved=0.;
-  for(int i=0;i<8;i++){ivec2 o=i==0?ivec2(1,0):i==1?ivec2(-1,0):i==2?ivec2(0,1):i==3?ivec2(0,-1):i==4?ivec2(1,1):i==5?ivec2(-1,1):i==6?ivec2(1,-1):ivec2(-1,-1);o*=uFar;ivec2 u=p+o;if(!within(u))continue;vec4 a1=texelFetch(uA,u,0),b1=texelFetch(uB,u,0);float h1=thick(a1,b1);if(h+h1<=0.)continue;vec2 l1=textureLod(uLow,vUv+vec2(o)/vec2(n),0.).xy;if(l1.x<=0.)continue;l1=.5*(l0+l1);
+  for(int i=0;i<8;i++){ivec2 o=i==0?ivec2(1,0):i==1?ivec2(-1,0):i==2?ivec2(0,1):i==3?ivec2(0,-1):i==4?ivec2(1,1):i==5?ivec2(-1,1):i==6?ivec2(1,-1):ivec2(-1,-1);o*=uFar;ivec2 u=p+o;if(!within(u))continue;vec4 a1=texelFetch(uA,u,0),b1=texelFetch(uB,u,0);float h1=thick(a1,b1);if(h+h1<=0.)continue;vec2 l1=textureLod(uLow,vUv+vec2(o)/vec2(n),0.).xy;if(l1.x<=1e-4)continue;l1=.5*(l0+l1);
     // near an edge paint rounds itself more than in the middle, where the furrows stay
     float soft=smoothstep(.0,.4,l1.y),lip=1.+2.6*smoothstep(.10,.45,1.-l1.x/max(.5*(h+h1),1e-4)),d=h1+ground((vUv-.5)*uSize+vec2(o)*c)-h-g,l=length(vec2(o))*c,low=min(h,h1),f=uMuch*max(0.,abs(d)-l*stands(.5*(h+h1),1.05))+uRound*soft*abs(h1-h)*smoothstep(.002,.02,low)*lip;
-    f=min(f,.11*(d>0.?h1:h))*mix(1.,smoothstep(uKnife.z,uKnife.z+30.,length(gl_FragCoord.xy+vec2(o)*.5-uKnife.xy)),uKnife.w);if(f<=0.)continue;moved=1.;if(d>0.){A+=a1*(f/h1);B+=b1*(f/h1);}else{A-=a0*(f/h);B-=b0*(f/h);}}
+    f=min(f,.11*(d>0.?h1:h))*(uTall>0.?smoothstep(uTall,uTall*1.6,max(h,h1)):1.)*mix(1.,smoothstep(uKnife.z,uKnife.z+30.,length(gl_FragCoord.xy+vec2(o)*.5-uKnife.xy)),uKnife.w);if(f<=0.)continue;moved=1.;if(d>0.){A+=a1*(f/h1);B+=b1*(f/h1);}else{A-=a0*(f/h);B-=b0*(f/h);}}
   if(moved>0.)put(A,B);}`
 // Weighing: field by field, two millimetres square, everything that lies there.
 const WEIGH = HEAD + `uniform int uN;void main(){ivec2 p=ivec2(gl_FragCoord.xy)*uN;a=vec4(0.);b=vec4(0.);for(int y=0;y<uN;y++)for(int x=0;x<uN;x++){a+=texelFetch(uA,p+ivec2(x,y),0);b+=texelFetch(uB,p+ivec2(x,y),0);}}`
@@ -110,13 +116,13 @@ export const SCRAPER = { name: 'scraper', long: 1.9, broad: 0.2, left: [0.002, 0
 /** The same when it gathers everything by itself: then nothing may get away round its ends. */
 export const BROOM = { ...SCRAPER, flee: 0 }
 export class Glass {
-  static programs(gl) { const P = (f, n) => new Program(gl, QUAD, f, n); return { push: P(PUSH, 'push'), roll: P(ROLL, 'roll'), stick: P(STICK, 'stick'), slant: P(SLANT, 'slant'), work: P(WORK, 'work'), rest: P(REST, 'rest'), squeeze: P(SQUEEZE, 'squeeze'), wipe: P(WIPE, 'wipe'), slump: P(SLUMP, 'slump'), weigh: P(WEIGH, 'weigh'), give: P(GIVE, 'give'), gather: P(GATHER, 'gather'), suck: P(SUCK, 'suck'), height: P(HEIGHT, 'height'), soft: P(SOFT, 'soft') } }
+  static programs(gl) { const P = (f, n) => new Program(gl, QUAD, f, n); return { push: P(PUSH, 'push'), roll: P(ROLL, 'roll'), stick: P(STICK, 'stick'), slant: P(SLANT, 'slant'), work: P(WORK, 'work'), rest: P(REST, 'rest'), squeeze: P(SQUEEZE, 'squeeze'), fresh: P(FRESH, 'fresh'), stir: P(STIR, 'stir'), fade: P(FADE, 'fade'), wipe: P(WIPE, 'wipe'), slump: P(SLUMP, 'slump'), weigh: P(WEIGH, 'weigh'), give: P(GIVE, 'give'), gather: P(GATHER, 'gather'), suck: P(SUCK, 'suck'), tidy: P(TIDY, 'tidy'), height: P(HEIGHT, 'height'), soft: P(SOFT, 'soft') } }
   /** sheet: how large the glass is; round it lies as much of the table as paint can reach; fine: so many cells to a centimetre, a multiple of five. */
   constructor(gl, programs, sheet = 10.4, fine = 100, table = 1.3) {
     const w = 2 * round((sheet / 2 + table) / FIELD) * FIELD, W = round(w * fine), F = round(w / FIELD)
     Object.assign(this, { gl, p: programs, sheet, rim: sheet / 2, w, h: w, W, H: W, fine, dirty: true, all: Array(7).fill(0), off: Array(7).fill(0), stuck: Array(7).fill(0), seed: 1, way: 0, moved: 0, last: null, live: null, held: null, front: 1, odd: 0, lot: 0 })
     const two = () => { const t = [0, 1].map(() => texture(gl, W, W, 'rgba16f', { linear: true })); return { t, f: target(gl, t) } }
-    this.s = [two(), two()]; const q = W >> 2
+    this.s = [two(), two()]; const q = W >> 2; this.top = [0, 1].map(() => { const t = [0, 1].map(() => texture(gl, W, W, 'rgba8', { linear: true })); return { t, f: target(gl, t) } }); this.fresh = null
     this.high = texture(gl, W, W, 'rg16f', { linear: true }); this.highF = target(gl, [this.high]); this.low = [0, 1].map(() => texture(gl, q, q, 'rg16f', { linear: true })); this.lowF = this.low.map((t) => target(gl, [t]))
     const f = (this.V = 2 * round(1.42 * fine)), film = () => { const t = [0, 1].map(() => texture(gl, f, f, 'rgba16f', { linear: true })); return { t, f: target(gl, t) } }; this.film = [film(), film()]; this.lies = 0; this.work = texture(gl, 130, 130, 'r8', { linear: true }); this.workF = target(gl, [this.work]); this.worked = 0                                 // the film on the blade, and which way the blade lay when it was last turned
     { const h = (i) => { const x = Math.sin(i * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x) }, v = (x) => { const i = Math.floor(x), t = x - i, s = t * t * (3 - 2 * t); return h(i) * (1 - s) + h(i + 1) * s }, d = new Uint8Array(1024); for (let i = 0; i < 512; i++) { const q = ((i + 0.5) / 512 - 0.5) * 2.8; d[2 * i] = 255 * v(q * 7 + 31); d[2 * i + 1] = 255 * v(q * 23 + 507) } this.nick = texture(gl, 512, 1, 'rg8', { linear: true, data: d }) }            // every blade has its nicks, and this one has these
@@ -131,7 +137,8 @@ export class Glass {
   get truth() { const on = this.on, n = on.reduce((x, y) => x + y, 0) || 1, s = on.map((x) => x / n); return { uTrueA: s.slice(0, 4), uTrueB: [...s.slice(4), 0] } }
   /** One moment for the paint by itself: heaps slump, and now and then it is weighed. now: seconds. */
   settle(now) {
-    if (this.moved > 0) { const S = { uRim: this.rim, uLow: this.low[1], uKnife: this.held || [0, 0, 0, 0] }; const w = this.worked > 0 ? this.worked-- : 0; if (w) this._soft('rest', {}, this.gl.FUNC_REVERSE_SUBTRACT); this._pass('slump', { ...S, uRound: 0, uMuch: 0.03, uFar: this.moved & 1 ? 9 : 4 }, this.live); this._pass('slump', { ...S, uRound: 0, uMuch: 0.1, uFar: 1 }, this.live); if (!--this.moved) this.live = null }
+    if (this.moved > 0) { const S = { uRim: this.rim, uLow: this.low[1], uKnife: this.held || [0, 0, 0, 0] }; const w = this.worked > 0 ? this.worked-- : 0; if (w) this._soft('rest', {}, this.gl.FUNC_REVERSE_SUBTRACT); this._pass('slump', { ...S, uRound: 0, uMuch: 0.03, uTall: 0, uFar: this.moved & 1 ? 9 : 4 }, this.live); if (this.tall > 0.8) this._pass('slump', { ...S, uRound: 0, uMuch: 0.1, uTall: 0.8, uFar: this.moved % 3 ? 15 : 6 }, this.live);                 // a stack comes down fast, and becomes a pool
+      this._pass('slump', { ...S, uRound: 0, uMuch: 0.1, uTall: 0, uFar: 1 }, this.live); if (!--this.moved) this.live = null }
     this.back.forEach((r, i) => r.poll((d, gen) => { if (gen === this.gen) (this.sums[i] = d), i && this._right() }))
     if (this.moved > 0 && now > this.next && this.all.some((x) => x > 0)) { this.next = now + 0.25; this.weigh() }
   }
@@ -139,17 +146,23 @@ export class Glass {
   weigh() { const { gl, p } = this; bind(gl, this.bothF); p.weigh.use({ uA: this.a, uB: this.b, uSize: [this.w, this.w], uN: round(FIELD * this.fine) }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); this.asked = [...this.all]; this.back.forEach((r, i) => r.request(this.scaleF[i], this.gen)) }
   /** What the scale says: how much of each lies on the glass, and how much has gone over the edge. */
   _right() {
-    const [a, b] = this.sums, { F } = this, one = 1 / this.fine ** 2, is = Array(7).fill(0), off = Array(7).fill(0), r = this.rim / FIELD
-    for (let y = 0, i = 0; y < F; y++) for (let x = 0; x < F; x++, i += 4) { const out = max(abs(x + 0.5 - F / 2), abs(y + 0.5 - F / 2)) > r; for (let k = 0; k < 7; k++) { const v = (k < 4 ? a[i + k] : b[i + k - 4]) * one; is[k] += v; if (out) off[k] += v } }
-    this.weighed = (this.weighed || 0) + 1; this.weight = is; this.off = off; this.stuck = this.asked.map((v, i) => max(0, v - is[i]))                         // (what is missing sticks to the knife)
+    const [a, b] = this.sums, { F } = this, one = 1 / this.fine ** 2, is = Array(7).fill(0), off = Array(7).fill(0), r = this.rim / FIELD; let most = 0
+    for (let y = 0, i = 0; y < F; y++) for (let x = 0; x < F; x++, i += 4) { const out = max(abs(x + 0.5 - F / 2), abs(y + 0.5 - F / 2)) > r; let here = 0; for (let k = 0; k < 7; k++) { const v = (k < 4 ? a[i + k] : b[i + k - 4]) * one; here += v; is[k] += v; if (out) off[k] += v } if (here > most) most = here }
+    this.weighed = (this.weighed || 0) + 1; this.tall = most / FIELD ** 2; this.weight = is; this.off = off;            // tall: how high it lies where it lies highest
+    this.stuck = this.asked.map((v, i) => max(0, v - is[i]))                         // (what is missing sticks to the knife)
   }
-  clear() { this.gen++; const { gl } = this; for (const s of [...this.s, ...this.film, { f: this.workF }]) { bind(gl, s.f); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT) } this.all.fill(0); this.off.fill(0); this.stuck.fill(0); this.last = this.live = null; this.moved = 0; this.touched = undefined; this.dirty = true }
+  clear() { this.gen++; const { gl } = this; for (const s of [...this.s, ...this.film, ...this.top, { f: this.workF }]) { bind(gl, s.f); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT) } this.all.fill(0); this.off.fill(0); this.stuck.fill(0); this.last = this.live = this.fresh = this.lastTop = null; this.moved = 0; this.touched = undefined; this.dirty = true }
   /** Runs one of the programs on the part of the field it can change: [x0, y0, x1, y1] in cells, or all of it. The two pictures take turns; whatever the last program changed is drawn once more, so that the other picture catches up. */
   _pass(name, set, box = null) {
     const { gl, W } = this, B = box || [0, 0, W, W], l = this.last, x0 = l ? min(l[0], B[0]) : B[0], y0 = l ? min(l[1], B[1]) : B[1], x1 = l ? max(l[2], B[2]) : B[2], y1 = l ? max(l[3], B[3]) : B[3], [s, d] = this.s
     bind(gl, d.f); gl.enable(gl.SCISSOR_TEST); gl.scissor(x0, y0, x1 - x0, y1 - y0)
     this.p[name].use({ uA: s.t[0], uB: s.t[1], uSize: [this.w, this.w], uIn: B, uLot: (this.lot = (this.lot + 1) >>> 0), ...set }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.disable(gl.SCISSOR_TEST)
     this.s.reverse(); this.last = B; this.dirty = true; { const t = this.touched; this.touched = !t && t !== undefined ? B : t ? [min(t[0], B[0]), min(t[1], B[1]), max(t[2], B[2]), max(t[3], B[3])] : undefined }
+  }
+  /** The same for the picture of what lies fresh on top; fresh: where there is any. */
+  _top(name, set, box = null) {
+    const { gl, W } = this, B = box || [0, 0, W, W], l = this.lastTop || B, x0 = min(l[0], B[0]), y0 = min(l[1], B[1]), [s, d] = this.top; bind(gl, d.f); gl.enable(gl.SCISSOR_TEST); gl.scissor(x0, y0, max(l[2], B[2]) - x0, max(l[3], B[3]) - y0)
+    this.p[name].use({ uTA: s.t[0], uTB: s.t[1], uSize: [this.w, this.w], ...set }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.disable(gl.SCISSOR_TEST); this.top.reverse(); this.lastTop = B; this.dirty = true
   }
   /** So far round x, y, in cells. */
   _box(x, y, r) { const c = (v) => max(0, min(this.W, v)), X = (x + this.w / 2) * this.fine, Y = (y + this.w / 2) * this.fine, R = r * this.fine; return [c(Math.floor(X - R)), c(Math.floor(Y - R)), c(ceil(X + R)), c(ceil(Y + R))] }
@@ -169,8 +182,9 @@ export class Glass {
       const k = (i + 0.5) / n, x = x0 + T[0] * d * k, y = y0 + T[1] * d * k, at = [X(x), X(y)]; this.way += d / n
       const q = a === null ? 0 : turned + (a - turned) * k, e = a === null ? T : [-sin(q), cos(q)], f = e[0] * T[0] + e[1] * T[1]; this.front = i || this.way > d / n + 1e-9 ? this.front + (f - this.front) * 0.05 : f
       const B = { uAt: at, uEdge: e, uBlade: blade, uRimAt: [this.W / 2, this.rim * fine], uStiff: stiff }, rx = (abs(e[1]) * long + abs(e[0]) * broad + R) * fine, ry = (abs(e[0]) * long + abs(e[1]) * broad + R) * fine, cl = (v) => max(0, min(this.W, v)), box = [cl(Math.floor(at[0] - rx)), cl(Math.floor(at[1] - ry)), cl(ceil(at[0] + rx)), cl(ceil(at[1] + ry))]; this._pass('push', { ...B, uGo: go, uSweep: sweep ? 0.85 : 0, uFilm: sweep ? 0.1 : 1, uNick: this.nick, uLeft: left, uFront: this.front }, box)
-      if (this.odd++ % 3 === 2) { if (stick[0]) this._lie(q); const O = [], F = { uOrg: [Math.floor(at[0]) - this.V / 2, Math.floor(at[1]) - this.V / 2], uStick: stick, uFilmA: this.film[0].t[0], uFilmB: this.film[0].t[1] }; for (let j = 0; j < 4; j++) { const r = Math.random(), g = Math.random() * 6.2832, l = (0.05 + 0.75 * r) * broad * 1.7 * fine * cos(g), c = (0.02 + 0.13 * r) * fine * sin(g); O.push(round(e[0] * l - e[1] * c), round(e[1] * l + e[0] * c)) } const far = 8, ah = this.front > 0 ? 1 : -1, X_ = e[0] * ah * 0.8 * fine, Y_ = e[1] * ah * 0.8 * fine, wide = [cl(box[0] + Math.floor(min(0, X_))), cl(box[1] + Math.floor(min(0, Y_))), cl(box[2] + ceil(max(0, X_))), cl(box[3] + ceil(max(0, Y_)))]; this._pass('roll', { ...B, uO: O, uAhead: this.front, uFar: far,  uRoll: roll, uClose: close, uFlee: flee, ...F }, wide); const old = this.s[1].t; if (stick[0]) this._film('stick', { ...B, ...F, uA: old[0], uB: old[1], uIn: wide }) }
+      if (this.odd++ % 3 === 2) { if (stick[0]) this._lie(q); const O = [], F = { uOrg: [Math.floor(at[0]) - this.V / 2, Math.floor(at[1]) - this.V / 2], uStick: stick, uFilmA: this.film[0].t[0], uFilmB: this.film[0].t[1] }; for (let j = 0; j < 4; j++) { const r = Math.random(), g = Math.random() * 6.2832, l = (0.05 + 0.75 * r) * broad * 1.7 * fine * cos(g), c = (0.02 + 0.13 * r) * fine * sin(g); O.push(round(e[0] * l - e[1] * c), round(e[1] * l + e[0] * c)) } const far = 8, ah = this.front > 0 ? 1 : -1, X_ = e[0] * ah * 0.8 * fine, Y_ = e[1] * ah * 0.8 * fine, wide = [cl(box[0] + Math.floor(min(0, X_))), cl(box[1] + Math.floor(min(0, Y_))), cl(box[2] + ceil(max(0, X_))), cl(box[3] + ceil(max(0, Y_)))]; this._pass('roll', { ...B, uO: O, uAhead: ah, uFar: far,  uRoll: roll, uClose: close, uFlee: flee, ...F }, wide); const old = this.s[1].t; if (stick[0]) this._film('stick', { ...B, ...F, uA: old[0], uB: old[1], uIn: wide }) }
     }
+    const F = this.fresh, L = this._box(x0 + (T[0] * d) / 2, y0 + (T[1] * d) / 2, long + d / 2 + 0.45); if (F && L[0] < F[2] && L[2] > F[0] && L[1] < F[3] && L[3] > F[1]) { const e = a === null ? T : [-sin(a), cos(a)]; this._top('stir', { uAt: [X(x0 + T[0] * d), X(y0 + T[1] * d)], uFrom: [X(x0), X(y0)], uEdge: e, uBlade: blade, uRimAt: [this.W / 2, 1e6], uAhead: this.front > 0 ? 1 : -1 }, L) }
     this.pen = [x0 + T[0] * d, y0 + T[1] * d]; { const q = a === null ? 0 : a; this._soft('work', { uAt: this.pen, uEdge: a === null ? T : [-sin(q), cos(q)], uSize: [w, w], uBlade: [long, broad, 0, 0] }, this.gl.MAX) }
   }
   /** The knife is lifted: what lies under it parts, and as much as the blade can hold stays on it. */
@@ -179,19 +193,23 @@ export class Glass {
   squeeze(k, volume, x, y, r = 0.36) {
     this.all[k] += volume; this.moved = 60; if (this.asked) this.asked[k] += volume
     const high = volume / (0.465 * Math.PI * r * r), one = Array(8).fill(0); one[k] = 1; const b = this._box(x, y, r * 1.1); this._live(this._box(x, y, r + 0.6))
-    this._pass('squeeze', { uP: [x, y, r, high], uAddA: one.slice(0, 4), uAddB: one.slice(4) }, b)
+    const S = { uP: [x, y, r, high], uAddA: one.slice(0, 4), uAddB: one.slice(4) }; this._pass('squeeze', S, b); this._top('fresh', S, b); const f = this.fresh; this.fresh = f ? [min(f[0], b[0]), min(f[1], b[1]), max(f[2], b[2]), max(f[3], b[3])] : b
   }
   /** How much of each paint lies inside a circle, by what the scale said last. */
   inside(x, y, r) { const [a, b] = this.sums, { F } = this, s = Array(7).fill(0); if (!a || !b) return s; const one = 1 / this.fine ** 2; for (let j = 0, i = 0; j < F; j++) for (let k = 0; k < F; k++, i += 4) { const d = hypot((k + 0.5 - F / 2) * FIELD - x, (j + 0.5 - F / 2) * FIELD - y) - r, w = max(0, min(1, 0.5 - d / FIELD)); if (w && max(abs(k + 0.5 - F / 2), abs(j + 0.5 - F / 2)) < this.rim / FIELD) for (let n = 0; n < 7; n++) s[n] += w * one * (n < 4 ? a[i + n] : b[i + n - 4]) } return s }
   /** Where the most of it lies: the middle of the circle of that size that holds most. */
   heap(r) { let best = 0, at = [0, 0]; for (let y = -4; y <= 4; y += 0.5) for (let x = -4; x <= 4; x += 0.5) { const m = this.inside(x, y, r).reduce((p, q) => p + q, 0); if (m > best * 1.02) (best = m), (at = [x, y]) } return at }
+  /** The line from top to bottom that has so much of all the paint on the glass to its left. */
+  half(part = 0.5) { const [a, b] = this.sums, { F } = this; if (!a || !b) return 0; const c = Array(F).fill(0); for (let j = 0, i = 0; j < F; j++) for (let k = 0; k < F; k++, i += 4) if (max(abs(k + 0.5 - F / 2), abs(j + 0.5 - F / 2)) < this.rim / FIELD) for (let n = 0; n < 7; n++) c[k] += n < 4 ? a[i + n] : b[i + n - 4]; const all = c.reduce((p, q) => p + q, 0); let s = 0; for (let k = 0; k < F; k++) { if (s + c[k] >= all * part) return (k + (all * part - s) / (c[k] || 1) - F / 2) * FIELD; s += c[k] } return 0 }
+  /** Takes away a little of what has fallen off the glass; keep: how much of it is left after this moment. */
+  tidy(keep) { this._pass('tidy', { uRim: this.rim, uKeep: keep }) }
   /** Draws what lies in the circle to its middle, turning, and up into the cup; keep: how much of it is left after this moment. */
-  suck(x, y, r, inward, turn, keep) { this._pass('suck', { uC: [x, y, r], uG: [inward, turn, keep] }, this._box(x, y, r + 0.02)) }
+  suck(x, y, r, inward, turn, keep) { if (this.fresh) this._top('fade', { uMulA: [0.8, 0.8, 0.8, 0.8], uMulB: [0.8, 0.8, 0.8, 0.8], uC: [x, y, r] }); this._pass('suck', { uC: [x, y, r], uG: [inward, turn, keep] }, this._box(x, y, r + 0.02)) }
   /** All of it grows less by the same share. */
   shrink(f) { const m = [f, f, f, f]; this._pass('give', { uMulA: m, uMulB: m }) }
   /** Takes so much of paint number k back again, wherever it has got to by now. */
-  undo(k, volume) { const f = this.all[k] > 0 ? max(0, 1 - volume / this.all[k]) : 0, m = Array(8).fill(1), S = () => ({ uMulA: m.slice(0, 4), uMulB: m.slice(4) }); m[k] = f; this._pass('give', S()); this._film('give', S()); for (const l of [this.all, this.off, this.stuck, ...(this.asked ? [this.asked] : [])]) l[k] *= f; this.gen++; this.moved = max(this.moved, 4); this.next = 0 }
-  wipe(x, y, dx, dy) { this._pass('wipe', { uP: [x, y, dx, dy] }) }
+  undo(k, volume) { const f = this.all[k] > 0 ? max(0, 1 - volume / this.all[k]) : 0, m = Array(8).fill(1), S = () => ({ uMulA: m.slice(0, 4), uMulB: m.slice(4) }); m[k] = f; this._pass('give', S()); this._film('give', S()); if (this.fresh) this._top('fade', { ...S(), uC: [0, 0, 0] }); for (const l of [this.all, this.off, this.stuck, ...(this.asked ? [this.asked] : [])]) l[k] *= f; this.gen++; this.moved = max(this.moved, 4); this.next = 0 }
+  wipe(x, y, dx, dy) { this._pass('wipe', { uP: [x, y, dx, dy] }); if (this.fresh) this._top('fade', { uMulA: [0.8, 0.8, 0.8, 0.8], uMulB: [0.8, 0.8, 0.8, 0.8], uC: [0, 0, 0] }) }
   gather(inward, turn, one) { this._pass('gather', { uG: [inward, turn, one], ...this.truth }) }
   /** Surface and soft surface, where something has changed. */
   surface() {

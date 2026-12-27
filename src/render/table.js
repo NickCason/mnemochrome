@@ -40,7 +40,7 @@ export class Table {
     gl.bindVertexArray(this.none)
     if (now !== this.drawn) { if (this.ground?.w !== W || this.ground?.h !== H) { if (this.ground) { gl.deleteTexture(this.ground.t); gl.deleteFramebuffer(this.groundF.f) } this.ground = texture(gl, W, H, 'rgba16f'); this.groundF = target(gl, [this.ground]) } bind(gl, this.groundF); p.ground.use({ ...where, uLean: this.lean }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); this.drawn = now }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.canvas.width, this.canvas.height)
-    p.table.use({ ...where, uGround: this.ground, uLean: this.lean, uT: this.t % 7, ...this.paint, uA: glass.a, uB: glass.b, uHigh: glass.high, uLow: glass.low[1], uSize: [glass.w, glass.h], uBack: back.matt, uBackF: back.face, uBackB: back.flop, uBackG: back.spark })
+    p.table.use({ ...where, uGround: this.ground, uLean: this.lean, uT: this.t % 7, ...this.paint, uA: glass.a, uB: glass.b, uHigh: glass.high, uLow: glass.low[1], uSize: [glass.w, glass.h], uTA: glass.top[0].t[0], uTB: glass.top[0].t[1], uFresh: glass.fresh ? 1 : 0, uBack: back.matt, uBackF: back.face, uBackB: back.flop, uBackG: back.spark })
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     if (things) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); things(this); gl.disable(gl.BLEND) }
   }

@@ -14,6 +14,8 @@ const $ = (id) => document.getElementById(id), canvas = $('gl'), { min, max, hyp
 const BOARD = 46, SIZE = 0.82, still = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches // where the board lies on the table, seen from the palette; how large the tubes are
 const HELD = touch ? 'Tap where you want a drop, hold for more. Tap beside the glass to put it back.' : 'Click where you want a drop, hold for more. Click beside the glass to put it back.'
 const GLEAMS = { pearl: 'Pearl changes with the light.', metal: 'Metal changes with the light.', glitter: 'It glitters when the light moves.', shift: 'It turns from violet to green with the light.', ember: 'It turns from gold to magenta with the light.', crazy: 'Two effects in one: it changes with the light.' }
+const ENOUGH = 0.05 // so much paint (cubic centimeters) covers the board; less paint is better, so little has to do
+const LITTLE = 'Too little paint in the circle. ' + (touch ? 'Move it to a bigger pile' : 'Turn the mouse wheel to make it larger, move it to a bigger pile') + ', or go back and gather.'
 const FULL = 'Seven paints are on the glass, and it cannot carry more. Wipe it clean to use another one.', COUNT = ['no', 'one', 'two', 'three', 'four', 'five'], names = (l) => l.map((k) => PIGMENTS[k].name).join(', ').replace(/, ([^,]*)$/, ' and $1')
 const STRONG = (key) => PIGMENTS[key].cover < 0.25 && !PIGMENTS[key].flake // of these a little goes a long way, so they come more slowly and in smaller drops
 const KEEP = 'mnemochrome.2', kept = (() => { try { return JSON.parse(localStorage.getItem(KEEP)) || {} } catch { return {} } })(), keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(kept)) } catch {} }
@@ -67,7 +69,7 @@ class App {
   take(t) { this.inHand = t; this.tube = null; this.dragged = false; t.hold(this.finger ? [t.home.x * 0.8, this.wide ? t.home.y * 0.8 : t.home.y + 1.2] : this.last || t.spot); this.hint() }
   /** The small words: as long as a tube is in the hand, they say what it does; and in the big box, what the one is called that one points at. */
   hint() {
-    const h = this.inHand, o = this.box && (h || this.hover || this.tubes[this.sel]), n = o ? PIGMENTS[o.key].name + '. ' : '', w = this.state !== 'mix' ? this.small : this.noted ? this.noted.text : h ? n + HELD : n || this.small; if ($('small').textContent !== w) $('small').textContent = w
+    const h = this.inHand, o = this.box && (h || this.hover || this.tubes[this.sel]), n = o ? PIGMENTS[o.key].name + '. ' : '', w = this.state === 'pick' && this.little ? LITTLE : this.state !== 'mix' ? this.small : this.noted ? this.noted.text : h ? n + HELD : n || this.small; if ($('small').textContent !== w) $('small').textContent = w
   }
   /** Something that has to be said for a moment. */
   note(text) { this.noted = { text, until: this.t + 4.5 }; this.sound.knock(0.2, 130, 0); this.hint() }
@@ -115,7 +117,7 @@ class App {
   undo() { this.hurry(); const l = this.done.pop(); if (!l) return; this.glass.undo(l.t.k, l.v); l.t.used -= l.v; this.can() }
   wipe() { this.wiping = 0; this.done = []; for (const t of this.tubes) t.jobs = [] }
   /** Which buttons make sense right now. */
-  can() { if (this.state !== 'mix') return; const much = this.glass.on.reduce((a, b) => a + b, 0), set = (l, on) => { const b = this.acts[l]; if (b && b.disabled === on) b.disabled = !on }; set('Spray it', much > 0.3); set('Undo', this.done.length > 0); set('Wipe clean', much > 0.02); set('Gather', much > 0.05); set('Slice off half', much > 0.1) }
+  can() { if (this.state !== 'mix') return; const much = this.glass.on.reduce((a, b) => a + b, 0), set = (l, on) => { const b = this.acts[l]; if (b && b.disabled === on) b.disabled = !on }; set('Spray it', much > ENOUGH); set('Undo', this.done.length > 0); set('Wipe clean', much > 0.02); set('Gather', much > 0.05); set('Slice off half', much > 0.1) }
   /** The scraper goes round by itself and brings everything on the glass together in the middle. */
   collect() { if (this.state !== 'mix' || this.sweeps) return; this.lay_(true); const e = this.glass.rim - 0.15, y = [3.45, -3.45, 0]; this.sweeps = [...y.map((v) => [[-e, v], [-0.5, v]]), ...y.map((v) => [[e, v], [0.5, v]]), [[0, e], [0, 0.55]], [[0, -e], [0, -0.55]], [[-2.4, 0], [-0.6, 0]], [[2.4, 0], [0.6, 0]]]; this.knife.up() }
   /** Too much paint? The scraper cuts it in two, exactly down the middle, and shoves one half over the edge of the glass. */
@@ -132,8 +134,11 @@ class App {
     k.put(s[0], BROOM); k.a = abs(s[0][1] - s[1][1]) > abs(s[0][0] - s[1][0]) ? 0 : PI / 2; k.want = s[1]; k.up(true)
   }
   /** Which paint? A circle shows what will be taken, and only that. */
-  pick() { if (this.state !== 'mix' || this.sweeps) return; this.knife.up(); this.lay_(true); this.go('pick'); const { glass: g, ring: r } = this; this.asked = g.weighed || 0; g.moved = max(g.moved, 30); g.next = 0; r.found = false; this.say('Which paint?', 'Put the circle on the pile you want to spray.' + (touch ? '' : ' Click to take it. The wheel makes the circle larger or smaller.'), [['Take this', this.load, 'main'], ['Back to mixing', () => this.mix(true)]]) }
-  picking() { const { ring: r, glass: g } = this; if (!r.found && (g.weighed || 0) > this.asked) { [r.x, r.y] = g.heap(r.r); r.found = true } r.on += ((r.found ? 1 : 0) - r.on) * 0.2; const b = this.acts['Take this'], much = g.inside(r.x, r.y, r.r).reduce((p, q) => p + q, 0) > 0.2; if (b && b.disabled === much) b.disabled = !much; r.much = much }
+  pick() { if (this.state !== 'mix' || this.sweeps) return; this.knife.up(); this.lay_(true); this.go('pick'); const { glass: g, ring: r } = this; this.asked = g.weighed || 0; g.moved = max(g.moved, 30); g.next = 0; r.found = false; this.little = false; this.say('Which paint?', 'Put the circle on the pile you want to spray.' + (touch ? '' : ' Click to take it. The wheel makes the circle larger or smaller.'), [['Take this', this.load, 'main'], ['Back to mixing', () => this.mix(true)]]) }
+  picking() {
+    const { ring: r, glass: g } = this, in_ = () => g.inside(r.x, r.y, r.r).reduce((p, q) => p + q, 0); if (!r.found && (g.weighed || 0) > this.asked) { for (const q of [1.5, 2.2, 3.2]) { r.r = q; [r.x, r.y] = g.heap(q); if (in_() > ENOUGH) break } r.found = true }                 // it looks for the best pile by itself, and grows until there is enough in it
+    r.on += ((r.found ? 1 : 0) - r.on) * 0.2; const b = this.acts['Take this'], much = in_() > ENOUGH; if (b && b.disabled === much) b.disabled = !much; r.much = much; const little = r.found && !much; if (little !== this.little) { this.little = little; this.hint() }
+  }
   load() { const { ring: r, glass: g } = this; if (this.state !== 'pick' || !r.much) return; const s = g.inside(r.x, r.y, r.r); this.mine = Object.fromEntries(this.keys.map((k, i) => [k, s[i]]).filter(([k, v]) => k && v > 0)); this.go('load'); this.say('', ''); const b = this.brush; Object.assign(this.card, { here: look(this.target), yours: look(this.mine), wet: 1, cover: 1, off: 0 }); this.card.clean(); Object.assign(b, { on: 1, full: 0, x: 8, y: 8, a: 0.5 }) }
   loading(dt) {
     const { glass, brush: b, s } = this

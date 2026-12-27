@@ -54,7 +54,7 @@ void main(){
   }
   if(cov<.5&&a<.002){o=vec4(0.,0.,0.,s);return;}
   c*=mix(1.03+.012*dot(x-uView.xy,vec2(-.62,.66))*cov,1.,uFlat);
-  o=vec4(screen(c)*a,a+(1.-a)*s);
+  o=vec4(screen(c*fall(x))*a,a+(1.-a)*s);
 }`
 
 export class Card {

@@ -38,4 +38,6 @@ Two kinds of ripples took longest to find, and both came from time, not from pai
 
 Twelve bands of light from 412 to 688 nanometers. Each paint has a curve of what it swallows and a number for how strongly it scatters; the curves follow the real pigments in their character and are not measured from any particular tube. Mixtures add up both and go through Kubelka and Munk. Flat paint shows exactly the color the numbers say, whatever the light does; only what is furrowed glints.
 
+The light over the finished board can be changed: daylight (D65), a lamp (a black body at 2856 kelvin), an office tube (CIE F2, with its lines of mercury) and a candle (1900 kelvin). Nothing is tinted. Both colors are worked out anew from their twelve bands with what that light sends out, for an eye that gets used to it, but not all the way (CAT02, between half and three quarters), so the room turns warm and white paper still passes for white. With four or five tubes on the table there is rarely more than one way to a color: of 109 that were tried, about five could be matched with a clearly different mixture. So a match by day mostly holds, and when it does not, it is worth seeing.
+
 Metallic and pearl paints hold flakes that lie in the coat like tiny mirrors. They look different towards the light and away from it, so they are compared from three sides, the way car painters do it.

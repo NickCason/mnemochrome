@@ -35,13 +35,13 @@ export function mix(parts) {
   return S ? K.map((k) => { const a = k / S; return 1 + a - Math.sqrt(a * a + 2 * a) }) : null
 }
 
-/** How a coat of it looks: matt, what the mixture gives back whatever the light does (red, green, blue of a screen, linear); face and flop, what its flakes add towards the light and away from it; spark, how much it glitters. */
-export function look(parts) {
+/** How a coat of it looks: matt, what the mixture gives back whatever the light does (red, green, blue of a screen, linear); face and flop, what its flakes add towards the light and away from it; spark, how much it glitters. see: what an eye makes of the twelve bands, in daylight or in another light. */
+export function look(parts, see = toRGB) {
   const R = mix(parts); if (!R) return null
   let v = 0, fl = 0, spark = 0; const face = [0, 0, 0], flop = [0, 0, 0], K = Array(12).fill(0)
   for (const key in parts) { const p = PIGMENTS[key], x = parts[key]; if (!(x > 0)) continue; v += x; for (let b = 0; b < 12; b++) K[b] += x * p.k[b]; if (p.flake) { const w = x * p.flake; fl += w; spark += w * p.spark; for (let c = 0; c < 3; c++) (face[c] += w * p.face[c]), (flop[c] += w * p.flop[c]) } }
-  const some = 1 - Math.exp((-3.2 * fl) / v), through = fl ? toRGB(K.map((k) => Math.exp((-2.6 * k) / v))).map((x) => Math.max(0, x)) : [0, 0, 0], of = (c) => c.map((x, i) => (fl ? (x / fl) * through[i] * some : 0))
-  return { matt: toRGB(R).map((x) => Math.max(0, x) * (1 - some * 0.72)), face: of(face), flop: of(flop), spark: fl ? (spark / fl) * some : 0, some }
+  const some = 1 - Math.exp((-3.2 * fl) / v), through = fl ? see(K.map((k) => Math.exp((-2.6 * k) / v))).map((x) => Math.max(0, x)) : [0, 0, 0], of = (c) => c.map((x, i) => (fl ? (x / fl) * through[i] * some : 0))
+  return { matt: see(R).map((x) => Math.max(0, x) * (1 - some * 0.72)), face: of(face), flop: of(flop), spark: fl ? (spark / fl) * some : 0, some }
 }
 /** Seen under three angles, as a car painter's instrument does it: towards the light, straight, away from it. How much of the window the flakes mirror there. */
 export const ANGLES = [2.1, 0.75, 0.3]

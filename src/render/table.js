@@ -11,7 +11,7 @@ const PLAIN = { matt: [0.5, 0.5, 0.5], face: [0, 0, 0], flop: [0, 0, 0], spark: 
 export class Table {
   static programs(gl) { const P = (v, f, n) => new Program(gl, v, f, n); return { ground: P(S.FULL, S.GROUND_F, 'ground'), table: P(S.FULL, S.TABLE_F, 'table'), tube: P(O.PLACE, O.TUBE_F, 'tube'), knife: P(O.PLACE, O.KNIFE_F, 'knife'), brush: P(O.PLACE, O.BRUSH_F, 'brush'), scraper: P(O.PLACE, O.SCRAPER_F, 'scraper'), ring: P(O.PLACE, O.RING_F, 'ring') } }
   constructor(gl, canvas, programs) {
-    Object.assign(this, { gl, canvas, p: programs, t: 0, lean: [0, 0], view: [0, 0, 16, 16], glass: { x: 0, y: 0 }, flip: 0, back: null }); this.none = gl.createVertexArray()
+    Object.assign(this, { gl, canvas, p: programs, t: 0, lean: [0, 0], view: [0, 0, 16, 16], glass: { x: 0, y: 0 }, flip: 0, back: null, lamp: [1, 1, 1], dim: 0 }); this.none = gl.createVertexArray()
     const eye = [0, 1, 2].flatMap((c) => RGB.map((v) => v[c])); this.eye = new Float32Array(eye); this.palette([])
   }
   /** The paints on the table today, up to seven. */
@@ -26,7 +26,7 @@ export class Table {
   /** One of the things: where, which way it points, how high it is held. */
   thing(name, { x, y, a = 0, lift = 0, scale = 1, box }, set = {}) {
     const { gl, p } = this
-    p[name].use({ uLean: this.lean, uView: this.view, uT: this.t, uAt: [x, y, Math.cos(a), Math.sin(a)], uBox: box, uPx: (0.75 * this.view[2]) / this.canvas.width / scale, uScale: scale, uLift: lift, ...set }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    p[name].use({ uLean: this.lean, uLamp: this.lamp, uDim: this.dim, uView: this.view, uT: this.t, uAt: [x, y, Math.cos(a), Math.sin(a)], uBox: box, uPx: (0.75 * this.view[2]) / this.canvas.width / scale, uScale: scale, uLift: lift, ...set }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
   }
   tube(i, at, { full = 1, press = 0, look = 0 } = {}) { this.thing('tube', { ...at, box: [-1.4, 8.6, -2.6, 2.6] }, { uLabel: this.label, uTube: [full, i, press, look], uColour: this.colours[i], uFaceT: this.face.subarray(i * 3, i * 3 + 3), uFlopT: this.flop.subarray(i * 3, i * 3 + 3), uSparkT: this.spark[i] || 0 }) }
   /** The knife, with what sticks to it. */
@@ -40,7 +40,7 @@ export class Table {
     gl.bindVertexArray(this.none)
     if (now !== this.drawn) { if (this.ground?.w !== W || this.ground?.h !== H) { if (this.ground) { gl.deleteTexture(this.ground.t); gl.deleteFramebuffer(this.groundF.f) } this.ground = texture(gl, W, H, 'rgba16f'); this.groundF = target(gl, [this.ground]) } bind(gl, this.groundF); p.ground.use({ ...where, uLean: this.lean }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); this.drawn = now }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.canvas.width, this.canvas.height)
-    p.table.use({ ...where, uGround: this.ground, uLean: this.lean, uT: this.t % 7, ...this.paint, uA: glass.a, uB: glass.b, uHigh: glass.high, uLow: glass.low[1], uSize: [glass.w, glass.h], uTA: glass.top[0].t[0], uTB: glass.top[0].t[1], uFresh: glass.fresh ? 1 : 0, uBack: back.matt, uBackF: back.face, uBackB: back.flop, uBackG: back.spark })
+    p.table.use({ ...where, uLamp: this.lamp, uDim: this.dim, uGround: this.ground, uLean: this.lean, uT: this.t % 7, ...this.paint, uA: glass.a, uB: glass.b, uHigh: glass.high, uLow: glass.low[1], uSize: [glass.w, glass.h], uTA: glass.top[0].t[0], uTB: glass.top[0].t[1], uFresh: glass.fresh ? 1 : 0, uBack: back.matt, uBackF: back.face, uBackB: back.flop, uBackG: back.spark })
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     if (things) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); things(this); gl.disable(gl.BLEND) }
   }

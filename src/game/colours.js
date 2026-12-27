@@ -1,6 +1,6 @@
 // Which colours are to be found, and with which paints. Every one of them comes from a recipe out of the tubes on the table, so it can always be found again exactly.
 import { mix, look, seen, PIGMENTS } from '../paint/pigments.js'
-import { toLab, toRGB, rgbLab, shown, steps } from '../paint/light.js'
+import { toLab, toRGB, rgbLab, shown, steps, LIGHTS, labIn, nextTo } from '../paint/light.js'
 
 /** Dice that fall the same way for the same number. */
 export const dice = (seed) => { let s = (Math.imul((seed | 0) ^ 0x2f6e2b1, 0x9e3779b1) >>> 1) % 2147483646 + 1; const r = () => (s = (s * 48271) % 2147483647) / 2147483647; for (let i = 0; i < 5; i++) r(); return r }
@@ -57,6 +57,11 @@ export function apart(parts, mine) {
   if (![...Object.keys(parts), ...Object.keys(mine)].some((k) => PIGMENTS[k].flake && ((parts[k] || 0) > 0 || (mine[k] || 0) > 0))) { const here = toLab(mix(parts)), yours = toLab(mix(mine)); return { ...steps(here, yours), here, yours } }
   const a = seen(look(parts)).map(rgbLab), b = seen(look(mine)).map(rgbLab), all = a.map((x, i) => steps(x, b[i])), mean = (k) => all.reduce((s, x) => s + x[k], 0) / 3
   return { all: Math.sqrt(mean2(all)), light: mean('light'), vivid: mean('vivid'), hue: mean('hue'), here: a[1], yours: b[1], angles: all.map((x) => x.all), C1: all[1].C1, C2: all[1].C2, h1: all[1].h1, h2: all[1].h2 }
+}
+/** The same in another light: how many steps the two are apart there, for an eye that is used to it. */
+export function apartIn(light, parts, mine) {
+  const l = LIGHTS[light]; if (light === 'day') return apart(parts, mine).all; const flakes = [...Object.keys(parts), ...Object.keys(mine)].some((k) => PIGMENTS[k].flake && ((parts[k] || 0) > 0 || (mine[k] || 0) > 0))
+  if (!flakes) return steps(labIn(mix(parts), l), labIn(mix(mine), l)).all; const a = seen(look(parts, nextTo(l))).map(rgbLab), b = seen(look(mine, nextTo(l))).map(rgbLab); return Math.sqrt(mean2(a.map((x, i) => steps(x, b[i]))))
 }
 const mean2 = (all) => all.reduce((s, x) => s + x.all * x.all, 0) / all.length
 export const judge = apart

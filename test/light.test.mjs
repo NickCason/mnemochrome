@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { differenceCiede2000 } from 'culori'
-import { steps, toLab, toRGB, rgbLab, hex, unhex, WHITE, toXYZ } from '../src/paint/light.js'
+import { steps, toLab, toRGB, rgbLab, hex, unhex, WHITE, toXYZ, XYZ, BANDS, LIGHTS, labIn, nextTo } from '../src/paint/light.js'
+import { apartIn } from '../src/game/colours.js'
 import { PIGMENTS, mix } from '../src/paint/pigments.js'
 const near = (a, b, e, m) => assert.ok(Math.abs(a - b) <= e, `${m || ''} ${a} is not ${b}`)
 
@@ -21,4 +22,14 @@ test('it mixes like paint: blue and yellow make green, white lightens, a touch o
   assert.ok(steps(lab({ white: 20 }), lab({ white: 20, phthalo: 1 })).all > 12); assert.ok(steps(lab({ white: 20 }), lab({ white: 20, phthalo: 1 })).all > steps(lab({ white: 20 }), lab({ white: 20, cerulean: 1 })).all)
   const mud = lab({ red: 1, viridian: 1 }); assert.ok(Math.hypot(mud[1], mud[2]) < 25, `mud is ${mud}`)
   for (const k in PIGMENTS) { const one = mix({ [k]: 2 }); one.forEach((r, b) => near(r, PIGMENTS[k].gives[b], 1e-9, k)) }
+})
+test('the lights are the ones they are called: white lies where the tables of the CIE put it, and next to it gray stays gray', () => {
+  for (const [l, x, y] of [['day', 0.3127, 0.329], ['lamp', 0.4476, 0.4074], ['tube', 0.3721, 0.3751]]) { const w = LIGHTS[l].white, s = w[0] + w[1] + w[2]; near(w[0] / s, x, 0.003, l); near(w[1] / s, y, 0.003, l) }
+  for (const l in LIGHTS) { const [, a, b] = labIn(Array(12).fill(0.4), LIGHTS[l]); near(a, 0, 0.02, l); near(b, 0, 0.02, l); nextTo(LIGHTS[l])(Array(12).fill(1)).forEach((x) => near(x, 1, 1e-9, l)) }
+})
+test('the same paint is the same in every light, but two that only look the same by day come apart by lamplight', () => {
+  for (const l in LIGHTS) near(apartIn(l, { magenta: 1, white: 3 }, { magenta: 2, white: 6 }), 0, 1e-9, l)
+  const E = [0, 1, 2].map((c) => XYZ.map((v) => v[c])), dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0), base = []; for (const e of E) { let v = [...e]; for (const b of base) { const d = dot(v, b); v = v.map((x, i) => x - d * b[i]) } const n = Math.sqrt(dot(v, v)); base.push(v.map((x) => x / n)) }
+  let u = BANDS.map((_, i) => (i % 4 < 2 ? 1 : -1)); for (const b of base) { const d = dot(u, b); u = u.map((x, i) => x - d * b[i]) } const one = Array(12).fill(0.5), two = one.map((x, i) => x + u[i] * 0.3)               // what is added cannot be seen by day
+  near(steps(toLab(one), toLab(two)).all, 0, 1e-6); assert.ok(steps(labIn(one, LIGHTS.lamp), labIn(two, LIGHTS.lamp)).all > 2)
 })

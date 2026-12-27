@@ -44,3 +44,31 @@ export function steps([L1, a1, b1], [L2, a2, b2]) {
   const l = dL / sL, c = dC / sC, t = dH / sH
   return { all: sqrt(max(0, l * l + c * c + t * t + turn * c * t)), light: l, vivid: c, hue: t, h1, h2, C1, C2 }
 }
+
+// ---------------------------------------------------------------- other lights
+// Two mixtures can look the same in one light and different in another: the eye only ever adds everything up. So a finished board can be looked at in four of them.
+const planck = (t) => (l) => 1 / (l ** 5 * (exp(1.4388e7 / (l * t)) - 1)) // what a glowing body of that heat (in kelvin) sends out
+// A cool white fluorescent tube, CIE F2, every five nanometres from 380 on: little in between, and the lines of mercury standing out of it.
+const F2 = [1.18, 1.48, 1.84, 2.15, 3.44, 15.69, 3.85, 3.74, 4.19, 4.62, 5.06, 34.98, 11.81, 6.27, 6.63, 6.93, 7.19, 7.4, 7.54, 7.62, 7.65, 7.62, 7.62, 7.45, 7.28, 7.15, 7.05, 7.04, 7.16, 7.47, 8.04, 8.88, 10.01, 24.88, 16.64, 14.59, 16.16, 17.56, 18.62, 21.47, 22.79, 19.29, 18.66, 17.73, 16.54, 15.21, 13.8, 12.36, 10.95, 9.65, 8.4, 7.32, 6.31, 5.43, 4.68, 4.02, 3.45, 2.96, 2.55, 2.19, 1.89, 1.64, 1.53, 1.27, 1.1, 0.99, 0.88, 0.76, 0.68, 0.61, 0.56, 0.54, 0.51, 0.47, 0.47, 0.43, 0.46, 0.47, 0.4, 0.33, 0.27]
+const table = (T, from, by) => (l) => { const k = max(0, min(T.length - 1.001, (l - from) / by)), i = Math.floor(k); return T[i] + (T[i + 1] - T[i]) * (k - i) }
+const CAT = [[0.7328, 0.4296, -0.1624], [-0.7036, 1.6975, 0.0061], [0.003, 0.0136, 0.9834]], BACK = [[1.096124, -0.278869, 0.182745], [0.454369, 0.473533, 0.072098], [-0.009628, -0.005698, 1.015326]], by = (m, v) => m.map((r) => r[0] * v[0] + r[1] * v[1] + r[2] * v[2])
+/** A light: glow, what it sends out; used: how far the eye gets used to it (all the way, and white would look white); bright: how bright the room is. */
+function light(name, said, glow, used, bright, dim = 0) {
+  const w = BANDS.map(() => [0, 0, 0]); let all = 0; for (let l = 400; l < 700; l++) { const d = glow(l + 0.5), e = eye(l + 0.5), b = Math.floor((l - 400) / 25); for (let c = 0; c < 3; c++) w[b][c] += d * e[c]; all += d * e[1] }
+  const xyz = w.map((v) => v.map((x) => x / all)), white = xyz.reduce((a, v) => a.map((x, c) => x + v[c]), [0, 0, 0]), from = by(CAT, white), to = by(CAT, WHITE), k = from.map((x, c) => used * (to[c] / x) + 1 - used)
+  let rgb = xyz.map((v) => by(M, by(BACK, by(CAT, v).map((x, c) => x * k[c])))); const top = max(...rgb.reduce((a, v) => a.map((x, c) => x + v[c]), [0, 0, 0])); rgb = rgb.map((v) => v.map((x) => (x * bright) / top))
+  return { name, said, xyz, white, rgb, dim }
+}
+export const LIGHTS = {
+  day: { name: 'Daylight', said: 'in daylight', xyz: XYZ, white: WHITE, rgb: RGB, dim: 0 },
+  lamp: light('Lamp', 'by lamplight', planck(2856), 0.62, 0.94, 0.25),
+  tube: light('Office tube', 'under an office tube', table(F2, 380, 5), 0.72, 0.97),
+  candle: light('Candle', 'by candlelight', planck(1900), 0.5, 0.8, 0.8)
+}
+/** Lightness, redness and yellowness in that light, for an eye that is used to it. */
+export const labIn = (R, { xyz, white }) => { const v = sum(R, xyz).map((x, i) => f(x / white[i])); return [116 * v[1] - 16, 500 * (v[0] - v[1]), 200 * (v[1] - v[2])] }
+/** Something between two lights, while one is switched to the other. */
+export const between = (a, b, t) => (t <= 0 ? a : t >= 1 ? b : { rgb: a.rgb.map((v, i) => v.map((x, c) => x + (b.rgb[i][c] - x) * t)), dim: a.dim + (b.dim - a.dim) * t })
+/** How a white sheet looks in it, as a screen shows it; and what a mixture looks like next to that sheet. */
+export const sheet = ({ rgb }) => rgb.reduce((a, v) => a.map((x, c) => x + v[c]), [0, 0, 0])
+export const nextTo = (l) => { const w = sheet(l); return (R) => sum(R, l.rgb).map((x, c) => x / max(w[c], 1e-3)) }

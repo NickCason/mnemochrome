@@ -1,10 +1,18 @@
 // What is said about a seam. Numbers become plain words; there are no points and no per cent.
 import { PIGMENTS } from '../paint/pigments.js'
 const much = (x) => (x < 1.5 ? 'a touch ' : x < 4 ? '' : 'much ')
+const number = (n) => (n < 9.95 ? n.toFixed(1) : Math.round(n)), headline = (n) => (n < 1 ? 'No seam.' : n < 2 ? 'Almost no seam.' : n < 5 ? 'A faint seam.' : n < 12 ? 'A seam.' : 'Two colors.')
+/** The same board in another light. said: 'by lamplight'; day: how far apart they are in daylight; n: here. */
+export function lit(said, day, n) {
+  const Said = said[0].toUpperCase() + said.slice(1), N = number(n)
+  if (n < 1) return { head: headline(n), small: day < 1 ? `It holds ${said} too: ${N} steps apart.` : `${Said} the seam is gone: ${N} steps apart, ${number(day)} in daylight.` }
+  if (day < 1) return { head: headline(n), small: `${Said} a seam comes out: ${N} steps apart. Two mixtures can match in one light and part in another.` }
+  return { head: headline(n), small: `${Said} they are ${N} steps apart, ${n > day * 1.2 ? 'more than' : n < day * 0.83 ? 'less than' : 'about as much as'} in daylight.` }
+}
 /** Big words, and what stands below them. d: from apart(). */
 export function verdict(d) {
-  const n = d.all, head = n < 1 ? 'No seam.' : n < 2 ? 'Almost no seam.' : n < 5 ? 'A faint seam.' : n < 12 ? 'A seam.' : 'Two colors.'
-  const steps = `${n < 9.95 ? n.toFixed(1) : Math.round(n)} steps apart.`, say = []
+  const n = d.all, head = headline(n)
+  const steps = `${number(n)} steps apart.`, say = []
   if (n >= 1) {
     const l = [[Math.abs(d.light), `${much(Math.abs(d.light))}${d.light > 0 ? 'lighter' : 'darker'}`], [Math.abs(d.vivid), `${much(Math.abs(d.vivid))}${d.vivid > 0 ? 'more vivid' : 'grayer'}`], [Math.abs(d.hue), towards(d)]].filter((x) => x[0] > 0.7 && x[0] > n * 0.3 && x[1]).sort((a, b) => b[0] - a[0]).slice(0, 2).map((x) => x[1])
     if (l.length) say.push(`Yours is ${l.join(' and ')}.`)

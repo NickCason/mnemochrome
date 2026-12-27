@@ -12,12 +12,14 @@ Every round brings other tubes: quinacridones, cadmiums, phthalo, earths, and no
 
 ## How to play
 
-- **Click a tube** to take it, then press on the glass where you want the paint. The shortest click leaves a drop; the longer you press, the faster it flows, and it draws a line if you move. Click beside the glass to put the tube back. Pressed where it lies, a tube squeezes onto a spot of its own.
+- **Click a tube** to take it, then click on the glass where you want the paint. Every click is a drop, right there, as quickly as you can click. Hold it down for more: the longer you press, the faster it flows, and it draws a line if you move. Click beside the glass to put the tube back, or carry it over with the button held down and let go. Pressed where it lies, a tube squeezes onto a spot of its own.
 - **Stir** with the left mouse button or a finger. **Scrape** with the right mouse button, or take the scraper: it leaves the glass bare, and pushes paint over the edge when there is too much. *Gather* brings everything together in one spot, *Slice off half* cuts it in two and shoves one half away.
 - **Spray it** asks which paint: put the circle on the pile you want. Only what lies inside it goes into the airbrush.
-- **Space** flips the palette, **1 to 5** squeeze the tubes, **X** stirs, **S** changes to the scraper, **Z** takes back what you squeezed last, **M** turns the sound off.
+- **Space** flips the palette, **1 to 5** squeeze the tubes, **X** stirs, **S** changes to the scraper, **Z** takes back what you squeezed last, **L** changes the light, **M** turns the sound off.
 
 It says how far apart the two colors are in *steps*. One step is about the smallest difference an eye can see with both side by side (CIEDE2000).
+
+Then change the light over the finished board: daylight, a lamp, an office tube, a candle. A match by day is only a match by day. Two paints can look the same in one light and come apart in the next, if they were mixed from different tubes.
 
 ## What is under it
 

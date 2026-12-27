@@ -1,6 +1,7 @@
 // The table seen from above, in the light of a window at the upper left. Lengths in centimetres, x to the right, y up. Whatever lies flat shows its colour exactly as it was mixed; only what is furrowed glints.
 export const COMMON = `
 uniform vec4 uView;                 // the middle of the picture, and how much of the table it shows
+uniform vec3 uLamp;uniform float uDim;   // lamp: how a white sheet looks in the light that is on; dim: how dark it grows away from the light
 uniform float uT;uniform vec2 uLean;   // lean: how far one has leaned over; what shines moves with it
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
@@ -15,7 +16,8 @@ vec3 flakes(vec3 face,vec3 flop,float spark,vec3 n,vec2 p){
   vec3 r=reflect(vec3(0.,0.,-1.),n);float w=window(r,.46),t=smoothstep(.04,.62,w);vec3 c=mix(flop,face,t)*(.34+2.0*w+around(r)*1.1);
   for(int k=0;k<2;k++){vec2 g=p*(k==0?88.:52.)+float(k)*7.3,i=floor(g);float h=hash(i+.5);vec3 m=normalize(vec3(n.xy+(vec2(hash(i+3.1),hash(i+9.7))-.5)*1.25,n.z));float s=window(reflect(vec3(0.,0.,-1.),m),.05)*step(.46,h);c+=mix(flop,face,.75)*s*spark*(1.2+4.5*h*h*h);}
   return c;}
-vec3 screen(vec3 c){c=max(c,0.);c=mix(c,1.-exp(-(c-.8)*1.2)*.2,step(.8,c)*smoothstep(1.,1.6,max(c.r,max(c.g,c.b))));return mix(c*12.92,1.055*pow(max(c,1e-5),vec3(.4166667))-.055,step(.0031308,c));}
+float fall(vec2 p){return 1.-uDim*.86*smoothstep(2.,15.,length(p-uView.xy-vec2(-.5,1.5)));}
+vec3 screen(vec3 c){c=max(c,0.)*uLamp;c=mix(c,1.-exp(-(c-.8)*1.2)*.2,step(.8,c)*smoothstep(1.,1.6,max(c.r,max(c.g,c.b))));return mix(c*12.92,1.055*pow(max(c,1e-5),vec3(.4166667))-.055,step(.0031308,c));}
 `
 export const FULL = `uniform vec4 uView;out vec2 x;out vec2 vUv;void main(){vUv=vec2(gl_VertexID&1,gl_VertexID>>1);x=uView.xy+(vUv-.5)*uView.zw;gl_Position=vec4(vUv*2.-1.,0.,1.);}`
 
@@ -59,7 +61,7 @@ void main(){vec2 p0=x-uGlass.xy,l=vec2(-.62,.66);vec3 h0=onto(p0),c=texelFetch(u
   // the other side: a board, painted all over but for its rim, with a roller
   if(uFlip.x<=0.){float e=box(g,uGlass.zw-.02,.33)*h0.z;if(e<uPx){vec3 s=vec3(.47,.46,.45)*(1.+.05*(noise(g*vec2(5.,60.))-.5)+.04*(fbm(g*3.)-.5));float on=smoothstep(uPx,-uPx,box(g,uGlass.zw-.42,.05)*h0.z+.012*(noise(g*30.)-.5)),dip=noise(g*26.)-noise(g*26.+.18);
       vec3 b=uBack*(1.+.10*dip);if(uBackG>0.)b+=flakes(uBackF,uBackB,uBackG,normalize(vec3((g*vec2(-1.,1.)-vec2(-1.6,1.2))*.036+vec2(uFlip.y*.9,0.),1.)),g);s=mix(s,b,on);s*=(1.02+.010*dot(p0,l))*(1.-.42*uFlip.y);c=mix(c,s,smoothstep(uPx,-uPx,e));}
-    o=vec4(screen(c)+(hash(gl_FragCoord.xy+fract(uT))-.5)/255.,1.);return;}
+    o=vec4(screen(c*fall(x))+(hash(gl_FragCoord.xy+fract(uT))-.5)/255.,1.);return;}
   if(d<0.)c+=in_*.013*window(normalize(vec3((g-vec2(-uGlass.z*.55,uGlass.w*.5))*vec2(.10,.10)+vec2(-.30,.32),1.)),.06);                                     // the window, faint in the glass
   // while the palette turns over, the paint stands off it: the look goes down through it until it meets the surface
   if(uFlip.y>.002){float K=max(uFlip.w*uFlip.x+p0.x*uFlip.y,.12*uFlip.w);vec2 per=clamp(vec2(uFlip.w*uFlip.y-p0.x*uFlip.x,-p0.y)/K,-7.,7.);float n=1.25,was=0.,hit=0.;for(int i=0;i<52;i++){float z=1.25*(1.-float(i+1)/52.),h=textureLod(uHigh,(h0.xy+per*z)/uSize+.5,0.).x-z;if(hit<.5){if(h>=0.&&h+z>.0006){hit=1.;n=z+(1.25/52.)*h/max(h-was,1e-4);}else was=h;}}
@@ -88,5 +90,5 @@ void main(){vec2 p0=x-uGlass.xy,l=vec2(-.62,.66);vec3 h0=onto(p0),c=texelFetch(u
       c=mix(c,q*mix(shadow(p0,d),1.,in_)*(1.-.38*abs(uFlip.y)),wet);
     }
   }
-  o=vec4(screen(c)+(hash(gl_FragCoord.xy+fract(uT))-.5)/255.,1.);
+  o=vec4(screen(c*fall(x))+(hash(gl_FragCoord.xy+fract(uT))-.5)/255.,1.);
 }`

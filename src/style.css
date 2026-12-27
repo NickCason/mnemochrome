@@ -39,3 +39,13 @@ button[hidden] { display: none; }
 #snd { position: absolute; right: 12px; bottom: 8px; background: none; clip-path: none; font-weight: 450; font-size: 14px; padding: 0 8px; opacity: 0.8; }
 #snd:hover { opacity: 1; text-decoration: underline; }
 .tall #snd { bottom: auto; top: 4px; right: 4px; font-size: 13px; }
+/* the light switch: four strips of tape, the one that is on is bright */
+#lights { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 1.5em; pointer-events: auto; }
+#lights[hidden] { display: none; }
+#lights button { font-size: 0.86em; padding: 0.3em 0.85em 0.34em; min-height: 38px; background: #b9b5a8; }
+#lights button:hover { background: #cfcbbd; }
+#lights button[aria-pressed='true'] { background: #fffdf4; }
+.tall #lights { position: fixed; left: 0; right: 0; top: calc(var(--m) + 50px); margin: 0; justify-content: center; }
+.tall #lights button { font-size: 14px; min-height: 40px; }
+#words, #snd { transition: color 0.6s; }
+[data-light='candle'] #words, [data-light='candle'] #snd { color: #ffeedd; }

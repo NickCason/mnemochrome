@@ -14,7 +14,10 @@ import { verdict, recipe, lit, tally, form } from './game/words.js'
 import { Sound } from './sound.js'
 import { CUT } from './game/kit.js'
 
-const $ = (id) => document.getElementById(id), canvas = $('gl'), { min, max, hypot, sin, cos, exp, abs, PI } = Math, ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t))
+let canvas = document.getElementById('gl')
+const $ = (id) => document.getElementById(id), { min, max, hypot, sin, cos, exp, abs, sqrt, PI } = Math, ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t))
+/** A tablet or phone can run out of memory, and then the browser takes the graphics away or ends the page without a word. That is written down, and the next time the game asks for less: 0 all of it, 1 smaller pictures and fewer points, 2 the plain gray table. */
+const LEAN = 'mnemochrome.lean', lean = (() => { try { const n = JSON.parse(localStorage.getItem(LEAN)) || {}, crashed = n.boot && Date.now() - n.boot < 6e5; return { level: min(2, (Date.now() - (n.at || 0) < 864e5 ? n.level || 0 : 0) + (crashed ? 1 : 0)), at: crashed ? Date.now() : n.at || 0 } } catch { return { level: 0, at: 0 } } })(), note = (o) => { try { localStorage.setItem(LEAN, JSON.stringify(Object.assign(lean, o))) } catch {} }
 const BOARD = 46, SIZE = 0.82, still = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches // where the board lies on the table, seen from the palette; how large the tubes are
 const HELD = touch ? 'Tap where you want a drop, hold for more. Tap beside the glass to put it back.' : 'Click where you want a drop, hold for more. Click beside the glass to put it back.'
 const GLEAMS = { pearl: 'Pearl changes with the light.', metal: 'Metal changes with the light.', glitter: 'It glitters when the light moves.', shift: 'It turns from violet to green with the light.', ember: 'It turns from gold to magenta with the light.', crazy: 'Two effects in one: it changes with the light.' }
@@ -33,12 +36,12 @@ const shade = (parts) => { const l = look(parts); return hex(seen(l)[1]) } // a 
 class App {
   constructor(gl, P) {
     Object.assign(this, { gl, t: 0, s: 0, scale: 1, state: '', lean: [0, 0], to: [0, 0], cam: null, flip: 0, tubes: [], done: [], brush: { x: 14, y: 9, a: 0.5, lift: 1, press: 0, full: 0, sway: 0, on: 0 }, target: null, mine: null, looks: 0, ring: { x: 0, y: 0, r: 1.5, on: 0 }, light: 'day', lit: null, hover: null, noted: null, dawn: 1, shone: '', place: 'palette', sel: -1, small: '', finger: false, dragged: false, rush: 0, spent: 0, clock: 0, pair: ['day', 'day'], sound: new Sound(`${import.meta.env?.BASE_URL || '/'}kit.mp3?${CUT}`) }); if (kept.mute) this.sound.mute(true)
-    const small = min(innerWidth, innerHeight) < 600; this.glass = new Glass(gl, P.glass, 10.4, small ? 75 : 100); this.table = new Table(gl, canvas, P.table); this.card = new Card(gl, P.card); this.things = new Things(gl, P.things); this.knife = new Knife(this.glass)
+    const small = min(innerWidth, innerHeight) < 600; this.glass = new Glass(gl, P.glass, 10.4, small ? 75 : 100); this.table = new Table(gl, canvas, P.table); this.card = new Card(gl, P.card); this.things = new Things(gl); this.knife = new Knife(this.glass)
     this.hands(); addEventListener('resize', () => (this.w = 0)); this.layout(); this.title()
   }
   // ---------------------------------------------------------------- where everything lies
   layout() {
-    const w = innerWidth, h = innerHeight, d = min(devicePixelRatio || 1, 2) * this.scale; if (this.w === w && this.h === h && this.d === d) return; if (this.state === 'things' && this.w) this.split *= w / this.w
+    const w = innerWidth, h = innerHeight, d = min(devicePixelRatio || 1, 2, sqrt((lean.level ? 1.9e6 : touch ? 3.4e6 : 9e6) / max(w * h, 1))) * this.scale; if (this.w === w && this.h === h && this.d === d) return; if (this.state === 'things' && this.w) this.split *= w / this.w
     const wide = w / h >= 1.12, turned = this.wide !== wide; Object.assign(this, { w, h, d, wide }); canvas.width = Math.round(w * d); canvas.height = Math.round(h * d)
     if (wide) { const Z = max(12.7, (24.8 * h) / w), W = (Z * w) / h, L = min(7, W - 19.2), s = (W - L - 17.6) / 2, b = (W - L - 14) / 2; this.at = { palette: { x: W / 2 - s - L - 5.9, y: 0, z: Z }, board: { x: BOARD + W / 2 - b - L - 7.4, y: 0, z: Z } }; this.words = { palette: [s, 1.35, L, Z - 1.3], board: [b, 1.35, L, Z - 1.3] }; this.cardAt = { x: BOARD, y: 0, a: 0 } }
     else { const W = max(11.3, (22.5 * w) / h), Z = (W * h) / w, m = (W - 10.4) / 2; this.at = { palette: { x: 0, y: 8.05 - Z / 2, z: Z }, board: { x: BOARD, y: 9.95 - Z / 2, z: Z } }; this.words = { palette: [m, 0.4, 10.4, 19.3], board: [m, 0.4, 10.4, 19.3] }; this.cardAt = { x: BOARD, y: 0, a: -PI / 2 } }
@@ -109,7 +112,7 @@ class App {
     const q = (s - 3.7) / 4.2; if (q > 0 && q < 1) { const e = ease(q), a = 2.6 - e * 8.2, r = 2.75 * (1 - 0.7 * e), p = [r * cos(a), r * 0.95 * sin(a)]; if (!knife.down) knife.put(p); else knife.want = p } else if (q >= 1) { knife.up(); this.demo = 0 }
   }
   // ---------------------------------------------------------------- a round
-  round(which = false) { this.daily = which === true; this.ultra = which === 'ultra'; $('past').hidden = $('tally').hidden = true; this.demo = 0; this.knife.up(); this.go('clear'); this.wiped = this.glass.all.some((x) => x > 0) ? 0 : 1; if (!this.wiped) this.rub(); this.say('', ''); this.travel('palette'); this.brush.on = 0; this.looks = 0 }
+  round(which = false) { this.table.room?.keep([...'pq'].map((p) => p + '_').concat(['b_soft', 'b_sun', 'leaves']), ['soft', 'sun', 'leaves']); this.things.keep(null); this.daily = which === true; this.ultra = which === 'ultra'; $('past').hidden = $('tally').hidden = true; this.demo = 0; this.knife.up(); this.go('clear'); this.wiped = this.glass.all.some((x) => x > 0) ? 0 : 1; if (!this.wiped) this.rub(); this.say('', ''); this.travel('palette'); this.brush.on = 0; this.looks = 0 }
   start() {
     const c = (this.now = this.daily ? today() : this.ultra ? ultra(kept.u || 0, kept.salt) : next(kept.n, kept.salt)), l = []; this.pair = c.lights || ['day', 'day']; this.spent = this.clock = 0; this.shine(this.pair[0], true); if (this.table.room) for (const x of new Set(this.pair)) { this.table.room.has('palette', x, true); this.table.room.has('board', x) } c.fresh.forEach((_, i) => kept.n && this.sound.welcome(0.9 + i * 0.28)); this.target = c.parts; this.mine = null; this.tint(); this.glass.clear(); this.lay(c.tubes, true, c.fresh); this.turn(1); this.first = !this.daily && !this.ultra && kept.n === 0; this.go('look')
     if (this.daily) l.push('The same one for everybody today.'); else if (this.first) l.push('Take your time. You can flip back to it whenever you like, but you will never see it next to your own.'); else if (c.lights) l.push(`You see it ${LIGHTS[c.lights[0]].said}, and you will mix it ${LIGHTS[c.lights[1]].said}.`); else if (c.first) l.push('From now on your whole box is on the table, for every color.'); else if (c.fresh.length) l.push(`New in your box: ${names(c.fresh)}.`)
@@ -179,7 +182,7 @@ class App {
   real() { if (!this.told || this.state !== 'seam') return; this.go('things'); this.split = null; this.thing = THINGS[kept.thing] ? kept.thing : 'car'; this.dawn = 0; this.see_(this.thing); this.sound.whoosh(0.5, 0.06) }
   /** Shows one of them. */
   see_(name) {
-    if (this.thing !== name || this.split === null) this.dawn = min(this.dawn, 0.12); this.thing = kept.thing = name; keep(); const { room } = this.table, rect = this.things.fit(name, innerWidth, innerHeight, this.top); this.split = rect[0] + rect[2] * THINGS[name].at[0]; for (const k of Object.keys(THINGS)) this.things.has(k, this.light, room); for (const l of Object.keys(LIGHTS)) this.things.has(name, l, room)
+    if (this.thing !== name || this.split === null) this.dawn = min(this.dawn, 0.12); this.thing = kept.thing = name; keep(); const { room } = this.table, rect = this.things.fit(name, innerWidth, innerHeight, this.top); this.split = rect[0] + rect[2] * THINGS[name].at[0]; this.things.keep(name); this.things.has(name, this.light, room); if (!touch) for (const l of Object.keys(LIGHTS)) this.things.has(name, l, room)
     this.say(THINGS[name].on, 'Drag the line: left of it is the color you were after, right of it is yours.', [['Next color', () => this.round(this.ultra ? 'ultra' : false), 'main'], ['Back to the board', this.board]]); setTimeout(() => { if (this.state !== 'things') return; $('lights').hidden = $('picks').hidden = false; for (const b of $('picks').children) b.setAttribute('aria-pressed', b.dataset.thing === name) }, 230)
   }
   board() { this.go('seam'); this.s = 99; this.dawn = 0.1; this.say(...this.told, this.after()); setTimeout(() => this.state === 'seam' && this.recipes(true), 230) }
@@ -188,7 +191,7 @@ class App {
   again() { if (this.ultra) kept.u = max(0, kept.u - 1); else if (!this.daily) kept.n = max(0, kept.n - 1); keep(); this.round(this.ultra ? 'ultra' : this.daily) }
   recipes(same = false) {
     const M = $('mix'), of = (k) => (PIGMENTS[k].flake ? `linear-gradient(115deg, ${seen(look({ [k]: 1 })).map((c) => hex(c)).join(', ')})` : shade({ [k]: 1 })), bar = (name, parts, names = true) => `<div><span class="of">${name}</span><div class="bar">${recipe(parts).map((r) => `<i style="flex:${r.share.toFixed(4)};background:${of(r.key)}" title="${r.name}"></i>`).join('')}</div>${names ? `<span class="names">${recipe(parts).filter((r) => r.share > 0.02).map((r) => r.name).join(', ')}</span>` : ''}</div>`
-    $('lights').hidden = false; if (this.table.room) for (const l of Object.keys(LIGHTS)) { this.table.room.has('board', l); this.things.has(THINGS[kept.thing] ? kept.thing : 'car', this.pair[0], this.table.room) } if (!same) this.shine(this.pair[0], true); $('tally').innerHTML = this.numbers(this.count.l, 'usually '); $('tally').hidden = false; M.innerHTML = bar('What it was mixed from', this.target) + bar('Yours', this.mine, recipe(this.mine).filter((r) => r.share > 0.02).map((r) => r.key).sort().join() !== Object.keys(this.target).sort().join()); M.hidden = false
+    $('lights').hidden = false; if (this.table.room) { if (!touch) for (const l of Object.keys(LIGHTS)) this.table.room.has('board', l); this.things.ready(); if (!touch) this.things.has(THINGS[kept.thing] ? kept.thing : 'car', this.pair[0], this.table.room) } if (!same) this.shine(this.pair[0], true); $('tally').innerHTML = this.numbers(this.count.l, 'usually '); $('tally').hidden = false; M.innerHTML = bar('What it was mixed from', this.target) + bar('Yours', this.mine, recipe(this.mine).filter((r) => r.share > 0.02).map((r) => r.key).sort().join() !== Object.keys(this.target).sort().join()); M.hidden = false
   }
   /** Switches the light over the finished board. What the two colors look like in it is worked out anew from all their bands, so a match can hold there or come apart. */
   shine(to, still_ = false) {
@@ -287,7 +290,7 @@ class App {
     if (b.on) { const w = b.want || [b.x, b.y], e = 1 - exp(-dt * (this.mist ? 26 : 9)), dx = (w[0] - b.x) * e; b.x += dx; b.y += (w[1] - b.y) * e; b.sway += (max(-1, min(1, dx * 6)) - b.sway) * 0.1; b.lift += ((this.mist ? 0.55 : 0.8) - b.lift) * e }
     const sweep = this.state === 'seam' && !still ? 0.75 * sin(min(this.s, 7) * 1.5) * (1 - ease((this.s - 4) / 3)) : 0; for (const i of [0, 1]) this.lean[i] += (this.to[i] * 0.5 + 0.1 * sin(this.t * (0.23 + 0.11 * i)) + (i ? 0.3 : 1) * sweep - this.lean[i]) * (1 - exp(-dt * 3.5)); table.lean = [this.lean[0], -this.lean[1]]
     const W = (cam.z * this.w) / this.h; table.view = [cam.x, cam.y, W, cam.z]; table.flip = this.flip; table.places = [...(cam.x - W / 2 < 26 ? ['palette'] : []), ...(cam.x + W / 2 > 22 ? ['board'] : [])]
-    { const on = this.state === 'things', D = $('line'); if (D.hidden === on) D.hidden = !on; if (on) { D.style.transform = `translateX(${this.split}px)`; const r = this.things.fit(this.thing, innerWidth, innerHeight, this.top); D.style.top = max(0, r[1]) + 'px'; D.style.height = min(innerHeight, r[1] + r[3]) - max(0, r[1]) + 'px'; table.t += dt; this.things.draw(canvas, table, { thing: this.thing, split: this.split, here: this.card.here, yours: this.card.yours, lights: table.lights, bright: ease(this.dawn), top: this.top }); return } }
+    { const on = this.state === 'things', D = $('line'); if (on && !this.lit && !this.things.has(this.thing, this.light, table.room)) this.dawn = min(this.dawn, 0.05); if (D.hidden === on) D.hidden = !on; if (on) { D.style.transform = `translateX(${this.split}px)`; const r = this.things.fit(this.thing, innerWidth, innerHeight, this.top); D.style.top = max(0, r[1]) + 'px'; D.style.height = min(innerHeight, r[1] + r[3]) - max(0, r[1]) + 'px'; table.t += dt; this.things.draw(canvas, table, { thing: this.thing, split: this.split, here: this.card.here, yours: this.card.yours, lights: table.lights, bright: ease(this.dawn), top: this.top }); return } }
     table.draw(glass, dt, (T) => {
       if (cam.x + W / 2 > BOARD - 11 && this.mine) card.draw(T, this.cardAt)
       if (cam.x - W / 2 < 16) {
@@ -303,16 +306,28 @@ class App {
 }
 const SHORT = { 'Look at the color': 'Look', 'Slice off half': 'Halve', 'Wipe clean': 'Wipe' } // under the pictures
 const WHAT = 'See a color. Flip it over. Mix it back from memory.'
-// It is installed already, and a newer version has just come in? As long as nobody has begun to play, that one is shown at once; otherwise the next time.
-if (navigator.serviceWorker?.controller) navigator.serviceWorker.addEventListener('controllerchange', () => (!window.app || window.app.demo) && location.reload())
+const rest = (ms) => new Promise((r) => setTimeout(r, ms))
+/** It is installed already? Then ask first whether there is a newer version, and go over to that one before anything is set up; without a network, or if it takes too long, the next time. */
+async function newest() {
+  const w = navigator.serviceWorker; if (!w?.controller) return; let came = false; const change = new Promise((y) => w.addEventListener('controllerchange', () => y((came = true)), { once: true }))
+  try { await Promise.race([rest(1600), w.getRegistration().then((r) => r?.update().then(() => (r.installing || r.waiting ? Promise.race([change, rest(7000)]) : null)))]) } catch {} if (!came || sessionStorage.getItem('mnemochrome.new')) return; try { sessionStorage.setItem('mnemochrome.new', 1) } catch {} location.reload(); await new Promise(() => {})
+}
+/** The graphics card. A tablet does not always hand it out at once, for instance right after a page that used it has ended. So it is asked again a few times, each time with a canvas of its own. */
+async function graphics() {
+  for (let k = 0; k < 9; k++) { let gl = null; try { gl = context(canvas) } catch {} if (gl && !gl.isContextLost()) return gl; if (k === 1) $('small').textContent = 'Waiting for the graphics.'; await rest(200 + k * 350); const c = canvas.cloneNode(false); canvas.replaceWith(c); canvas = c } return null
+}
+/** The browser has taken the graphics away. Once more from the beginning, with less. */
+function again() { note({ level: min(2, lean.level + 1), at: Date.now(), boot: 0 }); setTimeout(() => location.reload(), 900) }
 async function start() {
   // the words come first: on a slow machine the table takes a few seconds
-  const first = Object.assign(Object.create(App.prototype), { scale: 1, tubes: [], place: 'palette' }); first.layout(); $('big').textContent = 'Mnemochrome'; $('small').textContent = WHAT; $('words').className = ''; const wait = setTimeout(() => ($('acts').textContent = 'Unpacking the tubes.'), 900)
+  document.body.classList.add('room'); const first = Object.assign(Object.create(App.prototype), { scale: 1, tubes: [], place: 'palette' }); first.layout(); $('big').textContent = 'Mnemochrome'; $('small').textContent = WHAT; $('words').className = ''; const wait = setTimeout(() => ($('acts').textContent = 'Unpacking the tubes.'), 900)
   await Promise.race([document.fonts.load('640 40px Archivo'), new Promise((r) => setTimeout(r, 1500))]); await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)))
-  const gl = context(canvas); if (!gl) { clearTimeout(wait); $('acts').textContent = ''; return void ($('small').textContent = 'This needs a graphics card, and your browser can’t reach one right now (WebGL 2).') }
-  const P = { glass: Glass.programs(gl), table: Table.programs(gl), card: Card.programs(gl), things: Things.programs(gl) }
-  await Promise.all([compiled(Object.values(P).flatMap((x) => Object.values(x))), ...['620 90px Archivo', '400 34px Archivo'].map((f) => document.fonts.load(f))])
-  const room = new Room(gl, (innerWidth * min(devicePixelRatio || 1, 2)) / 24 > 44), there = await Promise.race([room.wait('palette', 'day'), new Promise((r) => setTimeout(r, 9000))]).catch(() => false)
-  clearTimeout(wait); $('acts').textContent = ''; const app = (window.app = new App(gl, P)); if (there) app.furnish(room); else document.body.classList.add('plain'); let last = performance.now(); const loop = (t) => { requestAnimationFrame(loop); const dt = min(0.05, (t - last) / 1000); app.passed = min(1, (t - last) / 1000); last = t; if (dt > 0) app.frame(dt) }; requestAnimationFrame(loop)
+  await newest(); if (lean.level) first.layout(); note({ boot: Date.now() }); for (const [on, k] of [[window, 'pagehide'], [document, 'visibilitychange']]) on.addEventListener(k, () => (k === 'pagehide' || document.hidden) && note({ boot: 0 })); const gl = await graphics()                 // whoever puts it away has not seen it fall
+  if (!gl) { clearTimeout(wait); note({ boot: 0 }); $('acts').textContent = ''; return void ($('small').textContent = `Your browser can’t reach the graphics right now. Closing other tabs and apps usually helps; then open this again. (WebGL 2, ${innerWidth} by ${innerHeight}, ${/OS (\d+[_.]\d+)/.exec(navigator.userAgent)?.[1] || /Version\/([\d.]+)/.exec(navigator.userAgent)?.[1] || 'unknown'})`) }
+  $('small').textContent = WHAT; canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (window.app) window.app.frame = () => {}; again() })
+  const P = { glass: Glass.programs(gl), table: Table.programs(gl), card: Card.programs(gl) }
+  try { await Promise.all([compiled(Object.values(P).flatMap((x) => Object.values(x))), ...['620 90px Archivo', '400 34px Archivo'].map((f) => document.fonts.load(f))]) } catch (e) { if (gl.isContextLost()) return; throw e }
+  const points = (innerWidth * min(devicePixelRatio || 1, 2)) / 24, room = new Room(gl, lean.level || points < 44 ? '-s' : touch ? '-m' : ''), there = lean.level < 2 && (await Promise.race([room.wait('palette', 'day'), rest(9000)]).catch(() => false)); if (gl.isContextLost()) return
+  clearTimeout(wait); $('acts').textContent = ''; const app = (window.app = new App(gl, P)); setTimeout(() => note({ boot: 0 }), 20000); if (there) app.furnish(room); else { document.body.classList.remove('room'); document.body.classList.add('plain') } let last = performance.now(); const loop = (t) => { requestAnimationFrame(loop); const dt = min(0.05, (t - last) / 1000); app.passed = min(1, (t - last) / 1000); last = t; if (dt > 0) app.frame(dt) }; requestAnimationFrame(loop)
 }
 start()

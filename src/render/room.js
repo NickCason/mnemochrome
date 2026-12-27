@@ -10,12 +10,16 @@ export const SHINE = {
 }
 const LEAVES = 'leaves', TAKEN = 2 // which taking of the pictures this is: browsers keep them, and only a new number makes them look again
 export class Room {
-  constructor(gl, fine) { Object.assign(this, { gl, fine, all: new Map(), bad: false }); this.none = this._tex(1, 1, new Uint8Array([0, 0, 0])) }
+  constructor(gl, size = '') { Object.assign(this, { gl, size, all: new Map(), line: Promise.resolve() }); this.none = this._tex(1, 1, new Uint8Array([0, 0, 0])) }
   _tex(w, h, data) {
     const { gl } = this, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGB8, w, h); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); if (ArrayBuffer.isView(data)) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGB, gl.UNSIGNED_BYTE, data); else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGB, gl.UNSIGNED_BYTE, data)
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, w === h && w > 1 ? gl.REPEAT : gl.MIRRORED_REPEAT]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return { t, target: gl.TEXTURE_2D, w, h }
   }
-  async _fetch(name) { const r = await fetch(`${import.meta.env?.BASE_URL || '/'}room/${name}${this.fine || name[0] === 'q' || name === LEAVES ? '' : '-s'}.avif?${TAKEN}`); if (!r.ok) throw new Error(name); const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), t = this._tex(b.width, b.height, b); b.close?.(); return t }
+  async _fetch(name) { const r = await fetch(`${import.meta.env?.BASE_URL || '/'}room/${name}${name[0] === 'q' || name === LEAVES ? '' : this.size}.avif?${TAKEN}`); if (!r.ok) throw new Error(name); return this.open(await r.blob()) }
+  /** Unpacks a picture and gives it to the card: one after the other, for each of them is large while that happens. */
+  open(blob) { const next = this.line.then(async () => { const b = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), t = this._tex(b.width, b.height, b); b.close?.(); return t }); this.line = next.catch(() => {}); return next }
+  /** Lets go of every picture but those that begin like this and end like that. */
+  keep(begin, end) { for (const [n, e] of this.all) if (e.t && n !== LEAVES && !(begin.some((b) => n.startsWith(b)) && end.some((x) => n.endsWith(x)))) { this.gl.deleteTexture(e.t.t); this.all.delete(n) } }
   /** One of the pictures, if it is there already; else it is sent for. */
   get(name) { let e = this.all.get(name); if (!e) { e = { t: null }; e.wait = this._fetch(name).then((t) => (e.t = t), () => { e.bad = true }); this.all.set(name, e) } return e.t }
   /** Everything a light needs in a place. Says true once it is there. bare: also the table without the glass, for when that is lifted. */

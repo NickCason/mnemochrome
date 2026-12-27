@@ -4,6 +4,7 @@ import * as S from './shaders.js'
 export const THINGS = { car: { name: 'Toy car', on: 'On a toy car.', at: [0.665, 0.45], near: 1.5 }, guitar: { name: 'Guitar', on: 'On a guitar.', at: [0.6, 0.45], near: 1.45 }, mug: { name: 'Mug', on: 'On a mug.', at: [0.635, 0.47], near: 1.8 }, wall: { name: 'Wall', on: 'On a wall.', at: [0.52, 0.5], near: 1.75 } }
 const TO = {car: {day: [-0.752, 0.533], lamp: [0.719, 0.433], tube: [0.01, 0.016], candle: [0.902, 0.518]}, mug: {day: [-0.876, 0.528], lamp: [0.711, 0.444], tube: [0.006, 0.022], candle: [1.02, 0.008]}, guitar: {day: [-0.847, 0.641], lamp: [0.75, 0.587], tube: [0.011, 0.326], candle: [0.594, 0.99]}, wall: {day: [-1.56, -0.92], lamp: [1.596, -0.514], tube: [0.159, -0.794], candle: [-0.697, -4.065]}} // where the light of each picture comes from, for paints that hold flakes
 const MORE = { mug: { candle: 2.1, lamp: 1.35 }, car: { candle: 1.35, lamp: 1.2 }, guitar: { day: 1.1 } } // some of them stand a little dark
+const gl_ = (gl, t) => gl.deleteTexture(t.t)
 const NONE = { matt: [0.5, 0.5, 0.5], face: [0, 0, 0], mid: [0, 0, 0], flop: [0, 0, 0], spark: [0, 0, 0] }
 const THING_F = `${S.COMMON}uniform sampler2D uB0,uW0,uB1,uW1,uTurn;uniform vec4 uRect;uniform vec3 uL0,uL1,uMatt[2],uFaceT[2],uMidT[2],uFlopT[2],uSparkT[2];uniform vec3 uShow;uniform vec2 uWin;in vec2 vUv,x;out vec4 o;                      // rect: where the picture lies in the window; show: where the line stands, how bright it is, how dark it grows towards the words
 vec3 un(vec3 t){return 1.25*t*t*t;}
@@ -16,11 +17,14 @@ void main(){vec2 w=vec2(vUv.x,1.-vUv.y)*uWin,u=(w-uRect.xy)/uRect.zw,e=min(u,1.-
   float r=abs(w.x-uShow.x);c=mix(c,c*.55,smoothstep(9.,1.,r)*.6);c=mix(c,vec3(.95,.93,.88)*max(uLamp.g,.5),smoothstep(1.6,.6,r));
   o=vec4(screen(c*uShow.y*in_/uLamp)+(hash(gl_FragCoord.xy+fract(uT))-.5)/255.,1.);}`
 export class Things {
-  static programs(gl) { return { thing: new Program(gl, S.FULL, THING_F, 'thing') } }
-  constructor(gl, programs) { Object.assign(this, { gl, p: programs, all: new Map() }) }
+  constructor(gl) { Object.assign(this, { gl, p: null, all: new Map() }) }
+  /** Its program is only made when somebody is likely to want it. */
+  ready() { this.p ||= { thing: new Program(this.gl, S.FULL, THING_F, 'thing') }; return this.p }
+  /** Lets go of the pictures of all the others. */
+  keep(name) { for (const [n, e] of this.all) if (e.t && !(name && n.startsWith(name + '_'))) { this.gl.deleteTexture(e.t.t); this.all.delete(n) } }
   /** One of the pictures: sent for when it is first asked for. */
   get(name, room) {
-    let e = this.all.get(name); if (!e) { e = { t: null }; this.all.set(name, e); const small = !room.fine ? '-s' : ''; fetch(`${import.meta.env?.BASE_URL || '/'}things/${name}${small}.avif?1`).then((r) => (r.ok ? r.blob() : Promise.reject(r.status))).then((b) => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })).then((b) => { e.t = room._tex(b.width, b.height, b); b.close?.() }, () => (e.bad = true)) } return e.t
+    let e = this.all.get(name); if (!e) { e = { t: null }; this.all.set(name, e); const small = room.size === '-s' ? '-s' : ''; fetch(`${import.meta.env?.BASE_URL || '/'}things/${name}${small}.avif?1`).then((r) => (r.ok ? r.blob() : Promise.reject(r.status))).then((b) => room.open(b)).then((t) => (this.all.get(name) === e ? (e.t = t) : gl_(this.gl, t)), () => (e.bad = true)) } return e.t
   }
   has(thing, light, room) { return [`${thing}_${light}_black`, `${thing}_${light}_white`, `${thing}_turn`].map((n) => !!this.get(n, room)).every(Boolean) }
   /** How the picture lies in the window: it fills a wide one; on a phone it is a band, as wide as the thing. top: where that begins. */
@@ -29,6 +33,6 @@ export class Things {
   draw(canvas, table, { thing, split, here, yours, lights, bright, top }) {
     const { gl } = this, { room } = table, w = innerWidth, h = innerHeight, rect = this.fit(thing, w, h, top), L = lights.filter(([n]) => this.has(thing, n, room)).map(([n, m, w]) => [n, m * (MORE[thing]?.[n] || 1), w]).sort((a, b) => b[1] - a[1]).slice(0, 2), of = (n, k) => this.get(`${thing}_${n}_${k}`, room), two = (k) => [here || NONE, yours || NONE].flatMap((c) => c[k]), main = L[0]?.[0] || lights[0][0]
     gl.bindVertexArray(table.none); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); const none = room.none, a = L[0], b = L[1]
-    this.p.thing.use({ uView: [0, 0, w, h], uLean: table.lean, ...table.light, uTo: TO[thing][main], uT: table.t % 7, uPx: (17 / rect[2]) * (w / canvas.width), uRect: rect, uWin: [w, h], uB0: a ? of(a[0], 'black') : none, uW0: a ? of(a[0], 'white') : none, uB1: b ? of(b[0], 'black') : none, uW1: b ? of(b[0], 'white') : none, uTurn: this.get(`${thing}_turn`, room) || none, uL0: a ? a[2].map((x) => x * a[1]) : [0, 0, 0], uL1: b ? b[2].map((x) => x * b[1]) : [0, 0, 0], uMatt: two('matt'), uFaceT: two('face'), uMidT: two('mid'), uFlopT: two('flop'), uSparkT: two('spark'), uShow: [split, bright, 0.42] }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    this.ready().thing.use({ uView: [0, 0, w, h], uLean: table.lean, ...table.light, uTo: TO[thing][main], uT: table.t % 7, uPx: (17 / rect[2]) * (w / canvas.width), uRect: rect, uWin: [w, h], uB0: a ? of(a[0], 'black') : none, uW0: a ? of(a[0], 'white') : none, uB1: b ? of(b[0], 'black') : none, uW1: b ? of(b[0], 'white') : none, uTurn: this.get(`${thing}_turn`, room) || none, uL0: a ? a[2].map((x) => x * a[1]) : [0, 0, 0], uL1: b ? b[2].map((x) => x * b[1]) : [0, 0, 0], uMatt: two('matt'), uFaceT: two('face'), uMidT: two('mid'), uFlopT: two('flop'), uSparkT: two('spark'), uShow: [split, bright, 0.42] }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
   }
 }

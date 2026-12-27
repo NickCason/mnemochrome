@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>lab</title><style>@font-face{font-family:Archivo;src:url('/font/archivo.woff2') format('woff2');font-weight:100 900;font-stretch:62% 125%}html,body{margin:0;height:100%;background:#888;overflow:hidden}canvas{width:100vw;height:100vh;display:block}</style><canvas id="c"></canvas>
+<script type="module">
+import { context } from './src/gl/gl.js'
+import { Glass } from './src/paint/glass.js'
+import { Table } from './src/render/table.js'
+import { Card } from './src/render/card.js'
+await Promise.all(['620 90px Archivo', '400 34px Archivo'].map((f) => document.fonts.load(f)))
+const c = document.getElementById('c'), gl = context(c), d = devicePixelRatio; c.width = innerWidth * d; c.height = innerHeight * d
+const glass = (window.glass = new Glass(gl, Glass.programs(gl), 10, 10, 96)), table = (window.table = new Table(gl, c, Table.programs(gl))), card = (window.card = new Card(gl, Card.programs(gl)))
+const z = 11.2; table.view = [0, 0, (z * innerWidth) / innerHeight, z]
+window.things = null; window.show = () => { table.draw(glass, 1 / 60, window.things); gl.finish() }
+/** A rope of paint number k, laid down round x, y: outwards, and then a second layer inwards. */
+window.coil = (k, volume, x, y, r = 0.27) => { const way = volume / (Math.PI * r * r * 0.86), n = Math.ceil(way / 0.035), gap = r * 1.75; let a = 0.6, rho = 0.06, out = 1
+  for (let i = 0; i < n; i++) { const ds = way / n; a += ds / Math.max(rho, 0.16); rho += out * (gap * ds) / (2 * Math.PI * Math.max(rho, 0.16)); if (rho > 0.95) out = -1; glass.squeeze(k, volume / n, x + rho * Math.cos(a), y + rho * Math.sin(a), r) } }
+/** The knife along a line of points. */
+window.knife = (pts, o) => { glass.seed = (glass.seed * 1.37 + 0.71) % 97; for (let i = 1; i < pts.length; i++) glass.stroke(pts[i - 1], pts[i], o) }
+window.circle = (x, y, r, turns, a0 = 0, o) => knife(Array.from({ length: Math.ceil(Math.abs(turns) * 26) + 1 }, (_, i) => { const a = a0 + (i / 26) * 2 * Math.PI * Math.sign(turns); return [x + r * Math.cos(a), y + r * Math.sin(a)] }), o)
+window.READY = true
+</script></html>

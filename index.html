@@ -1,15 +1,18 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
-    <meta name="theme-color" content="#0E0E10" />
-    <link rel="icon" type="image/svg+xml" href="/mnemochrome/icons/source.svg" />
-    <link rel="apple-touch-icon" href="/mnemochrome/icons/apple-touch-icon.png" />
-    <title>Mnemochrome</title>
-  </head>
-  <body>
-    <div id="app"></div>
-    <script type="module" src="/src/main.ts"></script>
-  </body>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Mnemochrome</title>
+<meta name="description" content="See a color. It goes away. Mix it back.">
+<meta name="theme-color" content="#949494">
+<link rel="preload" href="/font/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+<p id="say">Paint, for now. Take the knife and go through it.</p>
+<button id="again">Other colours</button>
+<script type="module" src="/src/main.js"></script>
+</body>
 </html>

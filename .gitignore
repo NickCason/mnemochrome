@@ -1,31 +1,9 @@
-# Logs
-logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
-
 node_modules
 dist
-dist-ssr
+preview/
+shots/
+old-src/
+local/
 *.local
-
-.superpowers/
-tsconfig.tsbuildinfo
-
-# Defense in depth: tsc is configured noEmit, but if anyone reverts that
-# we don't want emitted JS to land in the repo. Vite is the only bundler.
-src/**/*.js
-
-# Editor directories and files
-.vscode/*
-!.vscode/extensions.json
-.idea
 .DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
+scratch*

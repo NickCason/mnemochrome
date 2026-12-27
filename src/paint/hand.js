@@ -6,7 +6,7 @@ const CLICK = 0.15 // seconds: a press that is shorter does not follow the hand
 export const flowed = (s) => (s < 1.1 ? 0.12 * s + 0.4 * s * s : 0.616 + (s - 1.1))
 /** A tube of paint: lies at home until somebody takes it, and then goes where the hand goes. Every press is a job of its own: the way the hand went while it pressed, and for how long. The tube does them one after the other, each to its end and exactly where it was asked for, even if the hand is long gone when it gets there. So a click is enough. Pressed without a hand, it goes to a spot of its own. */
 export class Tube {
-  constructor(glass, k, key, home, spot, rate = 1.25, drop = 0.02) { Object.assign(this, { glass, k, key, home, spot, rate, drop, at: { ...home }, lift: 0, press: 0, used: 0, hand: null, jobs: [], flows: false, r: 0.27, a: Math.random() * TAU }) }
+  constructor(glass, k, key, home, spot, rate = 1.25, drop = 0.02) { Object.assign(this, { glass, k, key, home, spot, rate, drop, at: { ...home }, lift: 0, press: 0, used: 0, hand: null, jobs: [], flows: false, r: 0.27, a: Math.random() * TAU, size: 1, big: 1, scale: 1, slot: null }) } // size: how large it is where it lies, big: in the hand; slot: says which place on the glass its paint has
   get full() { return max(0.3, 1 - this.used / 16) }
   get away() { return !!this.hand || this.jobs.length > 0 }
   get pressed() { return !!this.jobs.at(-1)?.open }
@@ -25,8 +25,8 @@ export class Tube {
   step(dt) {
     const { at, home, jobs } = this, j = jobs[0], l = jobs.at(-1), quick = 1 + 0.6 * max(0, jobs.length - 1); if (l?.open && (l.there || !l.own)) l.held += dt         // the more it has to do, the quicker it is
     const goal = j ? j.way[0] || [at.x, at.y] : this.hand, to = goal ? { x: goal[0], y: goal[1], a: home.a + (home.a < -1 ? 0.18 : -0.22) } : home, e = 1 - exp(-dt * (j ? (j.own ? 15 : 36 * quick) : goal ? 26 : 9))
-    if (!j?.there) { at.x += (to.x - at.x) * e; at.y += (to.y - at.y) * e } at.a += (to.a - at.a) * e; this.lift += ((goal ? (j ? 0.55 : 0.9) : 0) - this.lift) * e; let v = 0
-    if (j && !j.there && hypot(at.x - goal[0], at.y - goal[1]) < 0.12) { j.there = true; [at.x, at.y] = j.way.shift() }
+    if (!j?.there) { at.x += (to.x - at.x) * e; at.y += (to.y - at.y) * e } at.a += (to.a - at.a) * e; this.lift += ((goal ? (j ? 0.55 : 0.9) : 0) - this.lift) * e; this.scale += ((goal ? this.big : this.size) - this.scale) * e; let v = 0
+    if (j && !j.there && hypot(at.x - goal[0], at.y - goal[1]) < 0.12) { if (this.slot && (this.k = this.slot()) < 0) { this.jobs = []; this.flows = false; return 0 } j.there = true; [at.x, at.y] = j.way.shift() }
     if (j?.there) {
       const late = j.held - j.since, ds = min(late, dt * (late > 1.5 * dt ? 2.5 : 1)); let rest = 0, q = [at.x, at.y]; for (const p of j.way) (rest += hypot(p[0] - q[0], p[1] - q[1])), (q = p)
       v = this.rate * (flowed(j.since + ds) - flowed(j.since)); j.since += ds; if (!j.open && j.since > j.held - 1e-6 && j.gave + v < this.drop) v = max(v, min(this.drop - j.gave, this.drop * 6 * dt * quick)); if (!this.over([at.x, at.y])) v = 0
@@ -36,7 +36,7 @@ export class Tube {
     if (j?.there && !j.open && !j.way.length && j.since > j.held - 1e-6 && (j.gave > this.drop - 1e-6 || !this.over([at.x, at.y]))) { jobs.shift(); return j.gave } return 0
   }
   /** No time left: what it still has to do is done at once. Says how much came out. */
-  finish() { let all = 0; for (const j of this.jobs) { const p = j.way.at(-1) || [this.at.x, this.at.y], v = max(this.drop, this.rate * flowed(j.held)) - j.gave; if (v > 0 && this.over(p)) this._lay(j, v, p, p); all += j.gave } this.jobs = []; return all }
+  finish() { let all = 0; if (this.jobs.length && this.slot && (this.k = this.slot()) < 0) this.jobs = []; for (const j of this.jobs) { const p = j.way.at(-1) || [this.at.x, this.at.y], v = max(this.drop, this.rate * flowed(j.held)) - j.gave; if (v > 0 && this.over(p)) this._lay(j, v, p, p); all += j.gave } this.jobs = []; return all }
   /** Lays so much of its rope from here to there: along the way when the hand goes on, round and round where it stays. It begins as a small drop. */
   _lay(j, volume, [x, y], [X, Y]) {
     if (!(volume > 0)) return; const r = min(this.r, max(0.1, 0.92 * cbrt(j.gave + volume))), way = hypot(X - x, Y - y), whole = 0.86 * PI * r * r, long = max(volume / whole, way), thin = sqrt(volume / long / (0.86 * PI)), n = max(1, ceil(long / 0.034)), curl = max(0, 1 - way / max(volume / whole, 1e-6)) * min(1, j.gave / 0.09)

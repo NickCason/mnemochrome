@@ -86,7 +86,12 @@ const WIPE = HEAD + `uniform vec4 uP;void main(){vec2 x=(vUv-.5)*uSize;float d=d
 const GATHER = HEAD + `uniform vec4 uTrueA,uTrueB;uniform vec3 uG;void main(){vec2 x=(vUv-.5)*uSize;float r=length(x);vec2 q=x*(1.+uG.x);float c=cos(uG.y*exp(-r*.35)),s=sin(uG.y*exp(-r*.35));q=vec2(c*q.x-s*q.y,s*q.x+c*q.y);
   vec2 u=q/uSize+.5;vec4 a0=vec4(0.),b0=vec4(0.);for(int i=0;i<4;i++){float k=float(i)*1.5708+r;vec2 o=vec2(cos(k),sin(k))*.05/uSize;a0+=textureLod(uA,u+o,0.)*.25;b0+=textureLod(uB,u+o,0.)*.25;}
   float in_=step(max(abs(u.x-.5),abs(u.y-.5)),.5),h=thick(a0,b0)*in_;a=mix(a0*in_,uTrueA*h,uG.z);b=vec4(mix(b0.xyz*in_,uTrueB.xyz*h,uG.z),0.);}`
-const TIDY = HEAD + RIM + `uniform float uKeep;void main(){float k=ground((vUv-.5)*uSize)<-.5*${DROP}?uKeep:1.;a=texelFetch(uA,ivec2(gl_FragCoord.xy),0)*k;b=texelFetch(uB,ivec2(gl_FragCoord.xy),0)*k;}`
+const TIDY = HEAD + RIM + `uniform float uKeep,uFront,uEdge;void main(){vec2 x=(vUv-.5)*uSize;float k=max(abs(x.x),abs(x.y))-uRim>-uEdge*(.7+.6*noise(x*5.))&&x.x+.5*noise(x.yy*vec2(3.,1.))<uFront?uKeep:1.;a=texelFetch(uA,ivec2(gl_FragCoord.xy),0)*k;b=texelFetch(uB,ivec2(gl_FragCoord.xy),0)*k;}`
+// The glass is lifted: what hangs over its edge tears off there. That part stays on the table, and moves a little away from the edge, by whole cells, so nothing of it gets lost.
+const TORN = `uniform float uRim;uniform int uGo;bool from(out ivec2 u){vec2 x=(vUv-.5)*uSize,q=abs(x)-uRim;ivec2 p=ivec2(gl_FragCoord.xy),d=ivec2(q.x>0.?(x.x>0.?1:-1):0,q.y>0.?(x.y>0.?1:-1):0);u=p-d*uGo;if(d==ivec2(0))return true;vec2 c=uSize/vec2(textureSize(TEX,0)),y=abs((vec2(u)+.5)*c-uSize*.5)-uRim;return (d.x==0||y.x>0.)&&(d.y==0||y.y>0.);}
+`
+const TEAR = HEAD + TORN.replace('TEX', 'uA') + `void main(){ivec2 u;if(from(u)){a=texelFetch(uA,u,0);b=texelFetch(uB,u,0);}else{a=vec4(0.);b=vec4(0.);}}`
+const TEAR_TOP = COVER + TORN.replace('TEX', 'uTA') + `void main(){ivec2 u;if(from(u)){a=texelFetch(uTA,u,0);b=texelFetch(uTB,u,0);}else{a=vec4(0.);b=vec4(0.);}}`
 const SUCK = HEAD + `uniform vec3 uC,uG;void main(){vec2 x=(vUv-.5)*uSize-uC.xy;float r=length(x)/uC.z;a=texelFetch(uA,ivec2(gl_FragCoord.xy),0);b=texelFetch(uB,ivec2(gl_FragCoord.xy),0);if(r>=1.)return;float w=smoothstep(1.,.3,r),c=cos(uG.y*w),s=sin(uG.y*w);vec2 q=x*(1.+uG.x*w);q=vec2(c*q.x-s*q.y,s*q.x+c*q.y);
   vec2 u=(q+uC.xy)/uSize+.5;float k=mix(1.,uG.z,smoothstep(1.,.93,r));a=textureLod(uA,u,0.)*k;b=textureLod(uB,u,0.)*k;}`
 // Left alone, a heap that is too steep slumps, over the edge of the glass too; and what is sharper than thick paint can be grows a little rounder. Where the glass is dry it only goes when pushed: so an edge stays an edge.
@@ -116,7 +121,7 @@ export const SCRAPER = { name: 'scraper', long: 1.9, broad: 0.2, left: [0.002, 0
 /** The same when it gathers everything by itself: then nothing may get away round its ends. */
 export const BROOM = { ...SCRAPER, flee: 0 }
 export class Glass {
-  static programs(gl) { const P = (f, n) => new Program(gl, QUAD, f, n); return { push: P(PUSH, 'push'), roll: P(ROLL, 'roll'), stick: P(STICK, 'stick'), slant: P(SLANT, 'slant'), work: P(WORK, 'work'), rest: P(REST, 'rest'), squeeze: P(SQUEEZE, 'squeeze'), fresh: P(FRESH, 'fresh'), stir: P(STIR, 'stir'), fade: P(FADE, 'fade'), wipe: P(WIPE, 'wipe'), slump: P(SLUMP, 'slump'), weigh: P(WEIGH, 'weigh'), give: P(GIVE, 'give'), gather: P(GATHER, 'gather'), suck: P(SUCK, 'suck'), tidy: P(TIDY, 'tidy'), height: P(HEIGHT, 'height'), soft: P(SOFT, 'soft') } }
+  static programs(gl) { const P = (f, n) => new Program(gl, QUAD, f, n); return { push: P(PUSH, 'push'), roll: P(ROLL, 'roll'), stick: P(STICK, 'stick'), slant: P(SLANT, 'slant'), work: P(WORK, 'work'), rest: P(REST, 'rest'), squeeze: P(SQUEEZE, 'squeeze'), fresh: P(FRESH, 'fresh'), stir: P(STIR, 'stir'), fade: P(FADE, 'fade'), wipe: P(WIPE, 'wipe'), slump: P(SLUMP, 'slump'), weigh: P(WEIGH, 'weigh'), give: P(GIVE, 'give'), gather: P(GATHER, 'gather'), suck: P(SUCK, 'suck'), tidy: P(TIDY, 'tidy'), tear: P(TEAR, 'tear'), tearTop: P(TEAR_TOP, 'tearTop'), height: P(HEIGHT, 'height'), soft: P(SOFT, 'soft') } }
   /** sheet: how large the glass is; round it lies as much of the table as paint can reach; fine: so many cells to a centimetre, a multiple of five. */
   constructor(gl, programs, sheet = 10.4, fine = 100, table = 1.3) {
     const w = 2 * round((sheet / 2 + table) / FIELD) * FIELD, W = round(w * fine), F = round(w / FIELD)
@@ -177,7 +182,7 @@ export class Glass {
     if (this.way && this.pen) [x0, y0] = this.pen; else this.pen = [x0, y0]
     const { fine, w } = this, l = hypot(x1 - x0, y1 - y0), T = l > 1e-6 ? [(x1 - x0) / l, (y1 - y0) / l] : [0, 0], per = (abs(T[0]) + abs(T[1])) * (sweep ? 1.9 : 1), n = Math.floor(l * fine * per); if (!n) return
     const d = n / (fine * per), go = [T[0] / per, T[1] / per], R = 0.36
-    this.moved = 90; this.worked = 9; const blade = [long * fine, broad * fine, min(broad, 0.4) * fine, fine], X = (v) => (v + w / 2) * fine; this.held = [X(x1), X(y1), (long + 0.16) * fine, 1]; this._live(this._box((x0 + x1) / 2, (y0 + y1) / 2, long + d / 2 + 0.6))
+    this.moved = 90; this.worked = 9; if (max(abs(x1), abs(y1)) + long > this.rim) this.hangs = true; const blade = [long * fine, broad * fine, min(broad, 0.4) * fine, fine], X = (v) => (v + w / 2) * fine; this.held = [X(x1), X(y1), (long + 0.16) * fine, 1]; this._live(this._box((x0 + x1) / 2, (y0 + y1) / 2, long + d / 2 + 0.6))
     for (let i = 0; i < n; i++) {
       const k = (i + 0.5) / n, x = x0 + T[0] * d * k, y = y0 + T[1] * d * k, at = [X(x), X(y)]; this.way += d / n
       const q = a === null ? 0 : turned + (a - turned) * k, e = a === null ? T : [-sin(q), cos(q)], f = e[0] * T[0] + e[1] * T[1]; this.front = i || this.way > d / n + 1e-9 ? this.front + (f - this.front) * 0.05 : f
@@ -201,8 +206,10 @@ export class Glass {
   heap(r) { let best = 0, at = [0, 0]; for (let y = -4; y <= 4; y += 0.5) for (let x = -4; x <= 4; x += 0.5) { const m = this.inside(x, y, r).reduce((p, q) => p + q, 0); if (m > best * 1.02) (best = m), (at = [x, y]) } return at }
   /** The line from top to bottom that has so much of all the paint on the glass to its left. */
   half(part = 0.5) { const [a, b] = this.sums, { F } = this; if (!a || !b) return 0; const c = Array(F).fill(0); for (let j = 0, i = 0; j < F; j++) for (let k = 0; k < F; k++, i += 4) if (max(abs(k + 0.5 - F / 2), abs(j + 0.5 - F / 2)) < this.rim / FIELD) for (let n = 0; n < 7; n++) c[k] += n < 4 ? a[i + n] : b[i + n - 4]; const all = c.reduce((p, q) => p + q, 0); let s = 0; for (let k = 0; k < F; k++) { if (s + c[k] >= all * part) return (k + (all * part - s) / (c[k] || 1) - F / 2) * FIELD; s += c[k] } return 0 }
-  /** Takes away a little of what has fallen off the glass; keep: how much of it is left after this moment. */
-  tidy(keep) { this._pass('tidy', { uRim: this.rim, uKeep: keep }) }
+  /** The glass is lifted off the table: what hangs over its edge stays behind, with a gap between the two. */
+  tear() { if (!this.hangs && !this.off.some((x) => x > 1e-3)) return false; this.hangs = false; const S = { uRim: this.rim, uGo: round(0.3 * this.fine) }; this._pass('tear', S); if (this.fresh) { this._top('tearTop', S); this.fresh = [0, 0, this.W, this.W] } this.moved = max(this.moved, 30); this._live([0, 0, this.W, this.W]); return true }
+  /** Takes away a little of what has fallen off the glass; keep: how much of it is left after this moment; front: only as far as the cloth has come; edge: how much of the glass along its edge is wiped too. */
+  tidy(keep, front = 99, edge = 0) { this._pass('tidy', { uRim: this.rim, uKeep: keep, uFront: front, uEdge: edge }) }
   /** Draws what lies in the circle to its middle, turning, and up into the cup; keep: how much of it is left after this moment. */
   suck(x, y, r, inward, turn, keep) { if (this.fresh) this._top('fade', { uMulA: [0.8, 0.8, 0.8, 0.8], uMulB: [0.8, 0.8, 0.8, 0.8], uC: [x, y, r] }); this._pass('suck', { uC: [x, y, r], uG: [inward, turn, keep] }, this._box(x, y, r + 0.02)) }
   /** All of it grows less by the same share. */

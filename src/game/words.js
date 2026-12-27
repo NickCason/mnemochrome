@@ -14,7 +14,7 @@ export function verdict(d) {
   const n = d.all, head = headline(n)
   const steps = `${number(n)} steps apart.`, say = []
   if (n >= 1) {
-    const l = [[Math.abs(d.light), `${much(Math.abs(d.light))}${d.light > 0 ? 'lighter' : 'darker'}`], [Math.abs(d.vivid), `${much(Math.abs(d.vivid))}${d.vivid > 0 ? 'more vivid' : 'grayer'}`], [Math.abs(d.hue), towards(d)]].filter((x) => x[0] > 0.7 && x[0] > n * 0.3 && x[1]).sort((a, b) => b[0] - a[0]).slice(0, 2).map((x) => x[1])
+    const l = [[Math.abs(d.light), `${much(Math.abs(d.light))}${d.light > 0 ? 'lighter' : 'darker'}`], [Math.abs(d.vivid), `${much(Math.abs(d.vivid))}${d.vivid > 0 ? 'more vivid' : 'grayer'}`], [Math.abs(d.hue), towards(d)], [Math.abs(d.glitter || 0), `with ${d.glitter > 0 ? 'more' : 'less'} glitter`]].filter((x) => x[0] > 0.7 && x[0] > n * 0.3 && x[1]).sort((a, b) => b[0] - a[0]).slice(0, 2).map((x) => x[1])
     if (l.length) say.push(`Yours is ${l.join(' and ')}.`)
   }
   return { head, steps, say: say.join(' ') }

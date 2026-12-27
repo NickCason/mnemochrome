@@ -65,19 +65,23 @@ export const GROUND_F = `${COMMON}${PLACE_}void main(){vec2 p=x-uGlass.xy,l=vec2
   o=vec4(c,1.);}`
 
 export const TABLE_F = `${COMMON}${PAINT}${PLACE_}uniform sampler2D uA,uB,uHigh,uLow,uGround,uTA,uTB;uniform float uFresh;uniform vec2 uSize;uniform vec3 uBack,uBackF,uBackM,uBackB,uBackG;      // size: of the field that can carry paint; back: the colour on the other side, and how it gleams
+float beyond(vec2 g){return max(abs(g.x)-uGlass.z,abs(g.y)-uGlass.w);}                  // the edge of the glass: above 0 is the table
 void main(){vec2 p0=x-uGlass.xy,l=vec2(-.62,.66);vec3 h0=onto(p0),c=texelFetch(uGround,ivec2(gl_FragCoord.xy),0).rgb;vec2 g=h0.xy;float d=box(g,uGlass.zw,.35),in_=smoothstep(uPx,-uPx,d*h0.z);
-  // the other side: a board, painted all over but for its rim, with a roller
+  // up: the palette is off the table. lies: what one sees here is not on it but on the table, where it stays while the palette turns over
+  bool up=uFlip.y>.002,lies=false;
+  // the other side: a board, painted all over but for its rim, with a roller. As long as one sees it one sees no paint, not on the table either
   if(uFlip.x<=0.){float e=box(g,uGlass.zw-.02,.33)*h0.z;if(e<uPx){vec3 s=vec3(.47,.46,.45)*(1.+.05*(noise(g*vec2(5.,60.))-.5)+.04*(fbm(g*3.)-.5));float on=smoothstep(uPx,-uPx,box(g,uGlass.zw-.42,.05)*h0.z+.012*(noise(g*30.)-.5)),dip=noise(g*26.)-noise(g*26.+.18);
       vec3 b=uBack*(1.+.10*dip);if(uBackF.g+uBackB.g>.001)b+=flakes(Gleam(uBackF,uBackM,uBackB,uBackG),normalize(vec3((g*vec2(-1.,1.)-vec2(-1.6,1.2))*.045+vec2(uFlip.y*.9,0.),1.)),g,0.);s=mix(s,b,on);s*=(1.02+.010*dot(p0,l))*(1.-.42*uFlip.y);c=mix(c,s,smoothstep(uPx,-uPx,e));}
     o=vec4(screen(c*fall(x))+(hash(gl_FragCoord.xy+fract(uT))-.5)/255.,1.);return;}
   if(d<0.)c+=in_*.013*window(normalize(vec3((g-vec2(-uGlass.z*.55,uGlass.w*.5))*vec2(.10,.10)+vec2(-.30,.32),1.)),.06);                                     // the window, faint in the glass
   // while the palette turns over, the paint stands off it: the look goes down through it until it meets the surface
-  if(uFlip.y>.002){float K=max(uFlip.w*uFlip.x+p0.x*uFlip.y,.12*uFlip.w);vec2 per=clamp(vec2(uFlip.w*uFlip.y-p0.x*uFlip.x,-p0.y)/K,-7.,7.);float n=1.25,was=0.,hit=0.;for(int i=0;i<52;i++){float z=1.25*(1.-float(i+1)/52.),h=textureLod(uHigh,(h0.xy+per*z)/uSize+.5,0.).x-z;if(hit<.5){if(h>=0.&&h+z>.0006){hit=1.;n=z+(1.25/52.)*h/max(h-was,1e-4);}else was=h;}}
-    if(hit>.5)g=h0.xy+per*n;}
+  if(uFlip.y>.002){float K=max(uFlip.w*uFlip.x+p0.x*uFlip.y,.12*uFlip.w);vec2 per=clamp(vec2(uFlip.w*uFlip.y-p0.x*uFlip.x,-p0.y)/K,-7.,7.);float n=1.25,was=0.,hit=0.;for(int i=0;i<52;i++){float z=1.25*(1.-float(i+1)/52.),h=textureLod(uHigh,(h0.xy+per*z)/uSize+.5,0.).x*step(beyond(h0.xy+per*z),0.)-z;if(hit<.5){if(h>=0.&&h+z>.0006){hit=1.;n=z+(1.25/52.)*h/max(h-was,1e-4);}else was=h;}}
+    if(hit>.5)g=h0.xy+per*n;else lies=d>0.;}
+  if(lies){g=p0;in_=0.;d=box(p0,uGlass.zw,.35);}
   // the paint: on the glass, and wherever it has been pushed over the edge
   vec2 u=g/uSize+.5;
-  if(max(abs(u.x-.5),abs(u.y-.5))<.497){
-    vec2 e=1./vec2(textureSize(uHigh,0)),cm=uSize*e*2.,H=textureLod(uHigh,u,0.).xy;float hl=textureLod(uLow,u,0.).x,under=0.;for(int i=1;i<4;i++){float k=.12+float(i)*.16;under+=textureLod(uLow,u+l*k/uSize,0.).x;}
+  if(max(abs(u.x-.5),abs(u.y-.5))<.497&&!(up&&(lies?beyond(g)<0.:beyond(g)>0.))){
+    vec2 e=1./vec2(textureSize(uHigh,0)),cm=uSize*e*2.,H=textureLod(uHigh,u,0.).xy;float hl=textureLod(uLow,u,0.).x,under=0.;for(int i=1;i<4;i++){float k=.12+float(i)*.16;under+=textureLod(uLow,u+l*k/uSize,0.).x*(up?step(0.,lies?beyond(g+l*k):-beyond(g+l*k)):1.);}
     c*=1.-.50*smoothstep(0.,.8,under)*smoothstep(.03,.0,H.x);                                 // its shadow
     if(H.x>.0002){
       vec4 a=vec4(0.),b=vec4(0.);for(int i=0;i<4;i++){vec2 k=u+e*.55*vec2(i<2?-1.:1.,i==0||i==2?-1.:1.);a+=textureLod(uA,k,0.)*.25;b+=textureLod(uB,k,0.)*.25;}
@@ -86,7 +90,7 @@ void main(){vec2 p0=x-uGlass.xy,l=vec2(-.62,.66);vec3 h0=onto(p0),c=texelFetch(u
       // near its edge thick paint is round: there the slope is taken over a wider stretch
       vec2 q0=1./vec2(textureSize(uLow,0)),w=vec2(textureLod(uLow,u+vec2(q0.x,0.),0.).x-textureLod(uLow,u-vec2(q0.x,0.),0.).x,textureLod(uLow,u+vec2(0.,q0.y),0.).x-textureLod(uLow,u-vec2(0.,q0.y),0.).x)/(uSize*q0*2.);
       float lip=smoothstep(.12,.42,1.-hl/max(H.x,1e-4))*smoothstep(.004,.03,H.x);s=mix(s,w*1.7,lip*.75*in_);vec3 nn=normalize(vec3(-s*.85*smoothstep(.002,.030,H.x),1.));
-      if(uFlip.y>.001)nn=normalize(vec3(nn.x*uFlip.x-nn.z*uFlip.y,nn.y,max(nn.x*uFlip.y+nn.z*uFlip.x,.08)));                 // (it is turned with the palette, and mirrors the window from another side)
+      if(uFlip.y>.001&&!lies)nn=normalize(vec3(nn.x*uFlip.x-nn.z*uFlip.y,nn.y,max(nn.x*uFlip.y+nn.z*uFlip.x,.08)));                 // (it is turned with the palette, and mirrors the window from another side)
       // the shadow a heap throws down to the right, softer the farther away
       float sh=0.;for(int i=1;i<5;i++){float k=float(i)*.13;sh=max(sh,textureLod(uLow,u+l*k/uSize,0.).x*(1.-.10*float(i))-H.x-k*.42);}float shade=1.-.55*smoothstep(0.,.16,sh);
       float hides;Gleam gl;vec3 p=coat(a,b,mix(.30,.52,in_)*(1.-.4*smoothstep(0.,.8,under)),hides,gl);float wet=smoothstep(.0008,.0045,H.x);
@@ -95,7 +99,7 @@ void main(){vec2 p0=x-uGlass.xy,l=vec2(-.62,.66);vec3 h0=onto(p0),c=texelFetch(u
       vec3 v=normalize(vec3((uView.xy-x)*.012,1.)),r=reflect(-v,nn);float fr=.04+.96*pow(1.-max(0.,dot(nn,v)),5.),kink=clamp(length(fwidth(nn.xy))*2.2-.10,0.,1.),rough=.045+.30*kink;                  // where the surface bends within one point of the picture, the glint spreads: else it would break into dots
       vec3 q=p*mix(1.,mix(.30,1.,lam)*hollow,.80)*mix(1.,shade,.8);q+=fr*(window(r,rough)*15.*(1.-.86*kink)+window(r,.22)*1.6+around(r)*4.)*mix(1.,shade,.6);
       if(gl.face.g+gl.flop.g>.001)q+=flakes(gl,nn,g,floor(H.x*22.))*mix(1.,shade,.7);
-      c=mix(c,q*mix(shadow(p0,d),1.,in_)*(1.-.38*abs(uFlip.y)),wet);
+      c=mix(c,q*mix(shadow(p0,d),1.,in_)*(lies?1.:1.-.38*abs(uFlip.y)),wet);
     }
   }
   o=vec4(screen(c*fall(x))+(hash(gl_FragCoord.xy+fract(uT))-.5)/255.,1.);

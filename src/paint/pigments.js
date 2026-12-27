@@ -26,6 +26,7 @@ export const PIGMENTS = {
   copper: { name: 'Copper', index: 'PM 2', cover: 0.45, gives: [0.05, 0.05, 0.055, 0.06, 0.07, 0.09, 0.15, 0.24, 0.3, 0.33, 0.34, 0.35], flake: 1, face: [1, 0.72, 0.56], mid: [1, 0.45, 0.27], flop: [0.7, 0.24, 0.12], fine: 0.26, big: 0, soft: 0, veil: 0.84 },
   pearl: { name: 'Pearl', index: 'PW 20', cover: 0.12, gives: [0.7, 0.76, 0.79, 0.8, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81], flake: 0.8, face: [0.8, 0.46, 0.56], mid: [0.42, 0.8, 0.62], flop: [0.44, 0.46, 1.05], fine: 0.06, big: 0, soft: 1, veil: 0.7 },
   shift: { name: 'Violet to Green', index: 'Color shift', cover: 0.1, gives: [0.34, 0.36, 0.34, 0.31, 0.29, 0.28, 0.28, 0.29, 0.31, 0.33, 0.34, 0.34], flake: 0.95, face: [0.62, 0.09, 0.95], mid: [0.03, 0.34, 1], flop: [0.03, 0.86, 0.3], fine: 0.32, big: 0, soft: 0.45, veil: 0.9 },
+  ember: { name: 'Gold to Magenta', index: 'Color shift', cover: 0.1, gives: [0.3, 0.3, 0.29, 0.28, 0.28, 0.29, 0.32, 0.35, 0.36, 0.36, 0.36, 0.36], flake: 0.95, face: [1, 0.66, 0.12], mid: [1, 0.13, 0.16], flop: [0.86, 0.03, 0.62], fine: 0.32, big: 0, soft: 0.45, veil: 0.9 },
   glitter: { name: 'Glitter', index: 'Flakes', cover: 0.06, gives: [0.42, 0.44, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45], flake: 0.6, face: [0.42, 0.43, 0.45], mid: [0.34, 0.35, 0.37], flop: [0.26, 0.27, 0.3], fine: 0.3, big: 1, soft: 0.7, veil: 0.4 }
 }
 for (const [key, p] of Object.entries(PIGMENTS)) { p.key = key; p.k = p.gives.map((r) => (p.cover * (1 - r) ** 2) / (2 * r)) } // what it swallows

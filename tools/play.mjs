@@ -2,13 +2,13 @@
 import fs from 'node:fs'
 import { browser, watchdog, quiet } from './browser.mjs'
 const [name = 'chromium', w = 1500, h = 860, round = 0] = process.argv.slice(2), dog = watchdog(120), b = await browser(name), phone = +w < +h, p = await (await b.newContext({ viewport: { width: +w, height: +h }, hasTouch: phone, isMobile: phone && name === 'chromium' })).newPage(); quiet(p)
-await p.addInitScript((n) => { if (!localStorage['mnemochrome.2']) localStorage['mnemochrome.2'] = JSON.stringify({ n: +n, salt: 4242, seams: [] }) }, round); await p.goto(process.env.URL || 'http://127.0.0.1:5341/'); await p.waitForFunction('window.app')
+await p.addInitScript((n) => { if (!localStorage['mnemochrome.2']) localStorage['mnemochrome.2'] = JSON.stringify({ n: +n, salt: 4242, seams: [], way: 1 }) }, round); await p.goto(process.env.URL || 'http://127.0.0.1:5341/'); await p.waitForFunction('window.app')
 let i = 0; const shot = async () => fs.existsSync('shots') && p.screenshot({ path: `shots/play-${i++}.png` }), wait = (ms) => p.waitForTimeout(ms), press = (t) => p.getByRole('button', { name: t, exact: true }).click(), is = (s) => p.waitForFunction((s) => app.state === s, s)
 const at = ([x, y]) => p.evaluate(([x, y]) => { const W = (app.cam.z * app.w) / app.h; return [((x - app.cam.x) / W + 0.5) * app.w, (0.5 - (y - app.cam.y) / app.cam.z) * app.h] }, [x, y]), move = async (q) => p.mouse.move(...(await at(q)))
 /** Along a line of places, so many centimeters a second. */
 const along = async (l, speed = 26) => { await move(l[0]); await p.mouse.down(); for (let k = 1; k < l.length; k++) { const [a, c] = [l[k - 1], l[k]], n = Math.max(1, Math.round((Math.hypot(c[0] - a[0], c[1] - a[1]) / speed) * 70)); for (let j = 1; j <= n; j++) { await move([a[0] + ((c[0] - a[0]) * j) / n, a[1] + ((c[1] - a[1]) * j) / n]); await wait(9) } } await p.mouse.up() }
 await wait(6000); await shot(); await p.locator('button.main').click(); await is('look'); await wait(1300); await shot(); await press('Flip it over'); await wait(1300)
-const tubes = await p.evaluate(() => app.tubes.map((t) => ({ x: t.home.x + Math.cos(t.home.a) * 3, y: t.home.y + Math.sin(t.home.a) * 3, much: app.target[t.key] || 0, rate: t.rate }))), most = Math.max(...tubes.map((t) => t.much))
+const tubes = await p.evaluate(() => app.tubes.map((t) => ({ x: t.home.x + Math.cos(t.home.a) * 3.6 * t.size, y: t.home.y + Math.sin(t.home.a) * 3.6 * t.size, much: app.target[t.key] || 0, rate: t.rate }))), most = Math.max(...tubes.map((t) => t.much))
 // takes a tube, presses it on the glass for as long as it takes, and puts it back
 const press_ = (v) => (v < 0.616 ? (-0.12 + Math.sqrt(0.0144 + 1.6 * v)) / 0.8 : 1.1 + v - 0.616) * 1000; let k = 0
 for (const t of tubes) if (t.much) { const a = k++ * 2.1 + 0.6, spot = [1.7 * Math.cos(a), 1.7 * Math.sin(a)]; await move([t.x, t.y]); await p.mouse.down(); await wait(60); await p.mouse.up(); await wait(120); await move(spot); await wait(260); await p.mouse.down(); await wait(press_(((t.much / most) * 2.2) / t.rate) + 40); await p.mouse.up(); await wait(120); await move([-5.6, 0]); await p.mouse.down(); await p.mouse.up(); await wait(250) }

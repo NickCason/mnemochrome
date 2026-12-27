@@ -21,7 +21,7 @@ float shade(float d,float soft){return .46*smoothstep(soft,-soft*.8,d);}
 vec4 lay(vec3 c,float a,float s){return vec4(screen(c)*a,a+(1.-a)*s);}
 `
 // ---------------------------------------------------------------- a tube of paint: nozzle at 0, the fold at the far end
-export const TUBE_F = `${LIGHT}uniform sampler2D uLabel;uniform vec4 uTube;uniform vec3 uColour,uFaceT,uMidT,uFlopT,uSparkT;      // tube: how full, which label, how hard it is pressed, how much it is looked at
+export const TUBE_F = `${LIGHT}uniform sampler2D uLabel;uniform vec4 uTube,uCell;uniform vec3 uColour,uFaceT,uMidT,uFlopT,uSparkT;      // tube: how full, which label, how hard it is pressed, how much it is looked at
 float half_(float s,float full){return s<.42?.285:s<.86?mix(.36,.80,sqrt(clamp((s-.42)/.44,0.,1.))):mix(.80,mix(1.24,1.17,full),smoothstep(.86,5.9,s));}
 float high(float s,float full){float e=smoothstep(1.,6.2,s);return s<.42?.285:s<.86?mix(.36,.80,sqrt(clamp((s-.42)/.44,0.,1.))):mix(.80,.055,mix(pow(e,.62),pow(e,1.9),full))*mix(.80,1.,smoothstep(.0,.5,full));}
 float side(vec2 p,float full){return max(abs(p.y)-half_(clamp(p.x,0.,6.75),full),max(-p.x,p.x-6.72));}
@@ -41,7 +41,7 @@ void main(){
   vec3 n=normalize(vec3(-g*.96,1.));float br=noise(vec2(q.x*2.,q.y*70.))-.5;n=normalize(n+vec3(br*.03,br*.02,0.));
   vec3 c=metal(n,vec3(.93,.935,.94),.10);
   if(q.x>1.02&&q.x<5.62){                                                               // the printed part: a band in its colour, then paper with its name
-    vec2 u=vec2((q.x-1.02)/4.6,.5-q.y/2.5);vec4 t=texture(uLabel,vec2(u.x,(uTube.y+u.y)/7.));vec3 p=vec3(.80,.80,.785);float band=step(q.x,1.92);
+    vec2 u=vec2((q.x-1.02)/4.6,.5-q.y/2.5);vec4 t=texture(uLabel,uCell.xy+u*uCell.zw);vec3 p=vec3(.80,.80,.785);float band=step(q.x,1.92);
     p=mix(p,uColour,band);p=mix(p,vec3(.012),t.r*(1.-band));p*=1.-.10*smoothstep(.02,.0,abs(q.x-1.92))*(1.-band);
     vec3 m=matt(n,p,1.4,.14);if(uFaceT.g+uFlopT.g>0.)m=mix(m,matt(n,p*.25,.6,.14)+flakes(Gleam(uFaceT,uMidT,uFlopT,uSparkT*vec3(.55,1.,1.)),turn(normalize(vec3(n.xy*.9,n.z))),q,0.),band);
     c=mix(c,m,smoothstep(.0,.03,min(q.x-1.02,5.62-q.x)));}

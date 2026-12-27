@@ -9,7 +9,7 @@ export function labels(gl, keys, old = null) {
     const lines = p.name.length > 14 ? [first, rest.join(' ')] : [p.name], font = (w, s) => { k.font = `${w} ${s}px ${FACE}`; k.fontStretch = 'condensed'; return k }
     let s = lines.length > 1 ? 74 : 92; while (Math.max(...lines.map((l) => font(620, s).measureText(l).width)) > 520) s--
     const top = y + H / 2 - (lines.length * s * 0.98 + 40) / 2 + s * 0.80
-    lines.forEach((l, n) => font(620, s).fillText(l, 182, top + n * s * 0.98)); font(400, 34).fillText(p.index, 183, top + (lines.length - 1) * s * 0.98 + 46)
+    lines.forEach((l, n) => font(620, s).fillText(l, 182, top + n * s * 0.98)); font(400, 34).fillText('Acrylic  ' + p.index, 183, top + (lines.length - 1) * s * 0.98 + 46)
   })
   if (old) gl.deleteTexture(old.t)
   const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D)

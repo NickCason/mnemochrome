@@ -1,8 +1,32 @@
 @font-face { font-family: Archivo; src: url('/font/archivo.woff2') format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: block; }
 * { box-sizing: border-box; margin: 0; }
-html, body { height: 100%; overflow: hidden; background: #949494; color: #0c0c0c; font: 450 17px/1.4 Archivo, sans-serif; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
-#gl { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
-#say { position: absolute; left: 22px; bottom: 20px; pointer-events: none; }
-button { position: absolute; bottom: 18px; font: inherit; font-weight: 600; background: none; border: 0; border-bottom: 2px solid; padding: 2px 0; cursor: pointer; color: inherit; }
-#again { right: 22px; }
-#tool { right: 190px; }
+html, body { height: 100%; overflow: hidden; background: #949494; color: #0c0c0c; font: 450 clamp(16px, 1.05vw + 0.4rem, 21px)/1.42 Archivo, sans-serif; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
+#gl { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; outline: none; }
+#words { position: absolute; left: var(--x); top: var(--y); width: var(--w); pointer-events: none; }
+#words > * { transition: opacity 0.35s; }
+#words.gone > * { opacity: 0; }
+#big { font-size: clamp(30px, calc(var(--w) * 0.155), 76px); font-weight: 640; font-stretch: 96%; line-height: 0.98; letter-spacing: -0.022em; margin-bottom: 0.42em; text-wrap: balance; }
+#small { max-width: 34ch; text-wrap: pretty; }
+#acts { position: absolute; left: var(--x); top: var(--b); width: var(--w); display: flex; flex-direction: column; align-items: flex-start; gap: 11px; }
+/* on a phone held upright: words above, tubes below, buttons at the very bottom */
+.tall #big { font-size: clamp(25px, 8.2vw, 46px); margin-bottom: 0.2em; }
+.tall #small { font-size: clamp(14px, 3.7vw, 19px); line-height: 1.32; max-width: none; }
+.tall #acts { flex-flow: row wrap; justify-content: center; gap: 8px; }
+.tall button { padding: 0.4em 0.95em 0.44em; }
+.tall #mix { position: fixed; left: var(--x); width: var(--w); top: var(--m); margin: 0; grid-template-columns: 1fr 1fr; gap: 14px; font-size: 14px; }
+/* every button is a strip of masking tape stuck to the table */
+button { font: inherit; font-weight: 600; color: #14130f; background: #d9d4c3; border: 0; padding: 0.46em 1.15em 0.5em; min-height: 44px; cursor: pointer; clip-path: polygon(0.6% 3%, 100% 0, 99.2% 22%, 99.9% 47%, 98.9% 71%, 99.7% 100%, 0 98%, 1% 74%, 0.1% 52%, 1.1% 27%); transition: background 0.15s, transform 0.15s; touch-action: manipulation; }
+button:nth-child(even) { clip-path: polygon(0 0, 99.4% 2%, 98.8% 30%, 99.9% 55%, 99% 78%, 99.6% 98%, 0.5% 100%, 0.9% 66%, 0 41%, 0.8% 18%); }
+button:hover { background: #e9e5d6; }
+button:active { transform: translateY(1px); }
+button:focus-visible { background: #fff; outline: none; box-shadow: inset 0 0 0 3px #14130f; }
+button.main { font-size: 1.16em; background: #f3f0e6; }
+button:disabled { opacity: 0.42; cursor: default; }
+button[hidden] { display: none; }
+#mix { margin-top: 1.1em; display: grid; gap: 0.5em; font-size: 0.86em; }
+#mix[hidden] { display: none; }
+.bar { display: flex; height: 1.5em; width: 100%; max-width: 21em; }
+.bar i { display: block; }
+.of { display: block; }
+#say { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { #words > *, button { transition: none; } }

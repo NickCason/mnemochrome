@@ -1,46 +1,162 @@
-// So far: the glass, three heaps of paint, and a knife to go through them.
+// The game. One looks at a color on the back of the palette, turns it over, and mixes it back from memory; loads the airbrush, sprays the bare half of a board, and pulls the paper off the other half. Is there a seam?
 import { context, compiled } from './gl/gl.js'
 import { Glass, KNIFE, SCRAPER } from './paint/glass.js'
 import { Table } from './render/table.js'
-import { Rope, Knife } from './paint/hand.js'
+import { Card, CARD } from './render/card.js'
+import { Knife, Tube } from './paint/hand.js'
+import { look } from './paint/pigments.js'
+import { hex } from './paint/light.js'
+import { next, apart } from './game/colours.js'
+import { verdict, recipe } from './game/words.js'
 
-const $ = (id) => document.getElementById(id), canvas = $('gl'), { min, max, hypot, sin, cos, exp } = Math
+const $ = (id) => document.getElementById(id), canvas = $('gl'), { min, max, hypot, sin, cos, exp, abs, PI } = Math, ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t))
+const BOARD = 46, SIZE = 0.82, still = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches // where the board lies on the table, seen from the palette; how large the tubes are
+const KEEP = 'mnemochrome.2', kept = (() => { try { return JSON.parse(localStorage.getItem(KEEP)) || {} } catch { return {} } })(), keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(kept)) } catch {} }
+kept.n ??= 0; kept.salt ??= Math.floor(Math.random() * 1e6); kept.seams ??= []
+
 class App {
   constructor(gl, P) {
-    this.gl = gl; this.t = 0; this.scale = 1; const small = min(innerWidth, innerHeight) < 600
-    this.glass = new Glass(gl, P.glass, 10.4, small ? 75 : 100); this.table = new Table(gl, canvas, P.table); this.knife = new Knife(this.glass); this.lean = [0, 0]; this.to = [0, 0]
-    this.sets = [['yellow', 'phthalo', 'white'], ['red', 'yellow', 'white'], ['magenta', 'cerulean', 'white'], ['ultramarine', 'orange', 'white'], ['lemon', 'magenta', 'ultramarine']]; this.set = 0; this.fresh()
-    this.hands(); addEventListener('resize', () => (this.w = 0))
+    Object.assign(this, { gl, t: 0, s: 0, scale: 1, state: '', lean: [0, 0], to: [0, 0], cam: null, flip: 0, tubes: [], done: [], brush: { x: 14, y: 9, a: 0.5, lift: 1, press: 0, full: 0, sway: 0, on: 0 }, target: null, mine: null, looks: 0 })
+    const small = min(innerWidth, innerHeight) < 600; this.glass = new Glass(gl, P.glass, 10.4, small ? 75 : 100); this.table = new Table(gl, canvas, P.table); this.card = new Card(gl, P.card); this.knife = new Knife(this.glass)
+    this.hands(); addEventListener('resize', () => (this.w = 0)); this.layout(); this.title()
   }
-  /** Three heaps come out of nowhere, and the knife goes through them once. */
-  fresh() { const keys = this.sets[this.set++ % this.sets.length]; this.glass.clear(); this.table.palette(keys); this.keys = keys; this.ropes = keys.map((_, k) => { const a = 2.3 - k * 2.05; return new Rope(this.glass, k, 1.75 * cos(a), 1.55 * sin(a)) }); this.t = 0; this.glass.next = 0; this.show = 1; this.used = false }
-  hands() {
-    const at = (e) => { const v = this.table.view; return [v[0] + (e.clientX / innerWidth - 0.5) * v[2], v[1] - (e.clientY / innerHeight - 0.5) * v[3]] }, { knife } = this
-    canvas.addEventListener('pointermove', (e) => { this.to = [e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5]; if (this.show) return; for (const c of e.getCoalescedEvents?.() || []) knife.want = at(c); knife.want = at(e) })
-    canvas.addEventListener('pointerdown', (e) => { this.show = 0; this.used = true; knife.put(at(e), e.button === 2 || this.scrape ? SCRAPER : KNIFE); try { canvas.setPointerCapture(e.pointerId) } catch {} })
-    for (const k of ['pointerup', 'pointercancel']) canvas.addEventListener(k, () => knife.up())
-    addEventListener('contextmenu', (e) => e.preventDefault())
-    $('again').onclick = () => this.fresh(); $('tool').onclick = () => { this.scrape = !this.scrape; $('tool').textContent = this.scrape ? 'Take the knife' : 'Take the scraper' }
-  }
+  // ---------------------------------------------------------------- where everything lies
   layout() {
-    const w = innerWidth, h = innerHeight, d = min(devicePixelRatio || 1, 2) * this.scale; if (this.w === w && this.h === h) return
-    this.w = w; this.h = h; canvas.width = w * d; canvas.height = h * d; const z = w > h ? 9.4 : 9.4 * (h / w) * 0.94; this.table.view = [0, 0, (z * w) / h, z]
+    const w = innerWidth, h = innerHeight, d = min(devicePixelRatio || 1, 2) * this.scale; if (this.w === w && this.h === h && this.d === d) return
+    const wide = w / h >= 1.12, turned = this.wide !== wide; Object.assign(this, { w, h, d, wide }); canvas.width = Math.round(w * d); canvas.height = Math.round(h * d)
+    if (wide) { const Z = max(12.7, (24 * h) / w), W = (Z * w) / h, L = min(7, W - 19.2), s = (W - L - 17.6) / 2, b = (W - L - 14) / 2; this.at = { palette: { x: W / 2 - s - L - 5.9, y: 0, z: Z }, board: { x: BOARD + W / 2 - b - L - 7.4, y: 0, z: Z } }; this.words = { palette: [s, 1.35, L, Z - 1.3], board: [b, 1.35, L, Z - 1.3] }; this.cardAt = { x: BOARD, y: 0, a: 0 } }
+    else { const W = max(11.3, (22.5 * w) / h), Z = (W * h) / w, m = (W - 10.4) / 2; this.at = { palette: { x: 0, y: 8.05 - Z / 2, z: Z }, board: { x: BOARD, y: 9.95 - Z / 2, z: Z } }; this.words = { palette: [m, 0.4, 10.4, 19.3], board: [m, 0.4, 10.4, 19.3] }; this.cardAt = { x: BOARD, y: 0, a: -PI / 2 } }
+    this.unit = w / ((this.at.palette.z * w) / h); this.cam = { ...this.at[this.place || 'palette'] }; if (turned) this.home(); this.put()
   }
+  /** Lays the words and buttons where they belong. */
+  put() {
+    const [x, y, w, b] = this.words[this.place || 'palette'].map((v) => v * this.unit), s = document.documentElement.style; s.setProperty('--x', x + 'px'); s.setProperty('--y', y + 'px'); s.setProperty('--w', w + 'px'); document.body.className = this.wide ? '' : 'tall'; s.setProperty('--m', 16.5 * this.unit + 'px')
+    if (this.wide) { $('acts').style.top = 'auto'; $('acts').style.bottom = innerHeight - b + 'px' } else { $('acts').style.bottom = 'auto'; $('acts').style.top = b + 'px' }
+  }
+  /** Where the tubes lie, and where each puts its paint if nobody says where. */
+  home() {
+    const n = this.tubes.length, gap = min(this.wide ? 2.2 : 2.24, (this.wide ? 10.4 : 11) / max(n, 1))
+    this.tubes.forEach((t, i) => { const o = (n - 1) / 2 - i, a = PI / 2 + (i * 2 * PI) / n + (n === 2 ? PI / 2 : 0); t.home = this.wide ? { x: 6.15, y: o * gap, a: 0 } : { x: -o * gap, y: -5.8, a: -PI / 2 }; t.spot = [2.05 * cos(a), 1.95 * sin(a)] })
+  }
+  lay(keys, far = true) { this.keys = keys; this.table.palette(keys); this.tubes = keys.map((key, k) => new Tube(this.glass, k, key, { x: 0, y: 0, a: 0 }, [0, 0], ['phthalo', 'violet'].includes(key) ? 0.6 : 1.15)); this.home(); for (const t of this.tubes) t.at = { ...t.home, ...(far ? (this.wide ? { x: t.home.x + 13 } : { y: t.home.y - 9 }) : {}) }; this.done = [] }
+  view(e) { const c = this.cam, W = (c.z * this.w) / this.h; return [c.x + (e.clientX / this.w - 0.5) * W, c.y - (e.clientY / this.h - 0.5) * c.z] }
+  /** The same place, in the board's own directions: across the seam, along it. */
+  onBoard([x, y]) { const { a } = this.cardAt, u = x - this.cardAt.x, v = y - this.cardAt.y; return [u * cos(a) + v * sin(a), -u * sin(a) + v * cos(a)] }
+  // ---------------------------------------------------------------- what is said, and what can be done
+  say(big, small = '', acts = []) {
+    const W = $('words'); clearTimeout(this.saying); W.className = 'gone'; $('mix').hidden = true
+    this.saying = setTimeout(() => { $('big').textContent = big; $('small').textContent = small; W.className = ''; this.put() }, still || !$('big').textContent ? 0 : 200)
+    const A = $('acts'); A.replaceChildren(...acts.map(([label, f, kind = '']) => { const b = document.createElement('button'); b.textContent = label; b.className = kind; b.onclick = () => { b.blur(); f.call(this) }; return b })); this.acts = Object.fromEntries(acts.map(([l], i) => [l, A.children[i]]))
+  }
+  go(state) { this.state = state; this.s = 0 }
+  travel(place) { this.place = place; this.trip = { from: { ...this.cam }, t: 0 }; this.put() }
+  // ---------------------------------------------------------------- the title: it plays by itself until somebody takes over
+  title() { this.go('title'); this.lay(['magenta', 'yellow', 'cerulean', 'white'], false); this.demo = 1; this.say('Mnemochrome', 'See a color. Flip it over. Mix it back from memory.', [[kept.n ? 'Go on' : 'Begin', this.round, 'main']]) }
+  play() {
+    const { s, tubes, knife } = this; tubes.forEach((t, i) => { const a = 0.5 + i * 0.32; if (s > a && s < a + 1.25 && !t.held) t.take(); if (s > a + 1.25 && t.held) t.drop() })
+    const q = (s - 3.4) / 4.2; if (q > 0 && q < 1) { const e = ease(q), a = 2.6 - e * 8.2, r = 2.75 * (1 - 0.7 * e), p = [r * cos(a), r * 0.95 * sin(a)]; if (!knife.down) knife.put(p); else knife.want = p } else if (q >= 1) { knife.up(); this.demo = 0 }
+  }
+  // ---------------------------------------------------------------- a round
+  round() { this.demo = 0; this.knife.up(); this.go('clear'); this.wiped = this.glass.all.some((x) => x > 0) ? 0 : 1; this.say('', ''); this.travel('palette'); this.brush.on = 0; this.looks = 0 }
+  start() { const c = (this.now = next(kept.n, kept.salt)); this.target = c.parts; this.table.back = look(c.parts); this.glass.clear(); this.lay(c.tubes); this.turn(1); this.first = kept.n === 0; this.go('look'); this.say('Remember this color.', this.first ? 'Take your time. You can flip back to it whenever you like, but you will never see it next to your own.' : '', [['Flip it over', this.mix, 'main']]) }
+  turn(to) { this.turning = { from: this.flip, to, t: 0 } }
+  mix() {
+    this.turn(0); this.go('mix'); const how = touch ? 'Hold a tube to squeeze paint out. Stir it with your finger.' : 'Hold a tube to squeeze paint out. Stir with the left mouse button, scrape with the right.'
+    this.say('Mix it.', kept.n < 2 && !this.looks ? how : '', [['Spray it', this.load, 'main'], ['Look at the color', this.peek], ['Undo', this.undo], ['Wipe clean', this.wipe], ...(touch ? [['Scraper', this.other]] : [])]); this.can()
+  }
+  peek() { if (this.state !== 'mix') return; this.knife.up(); for (const t of this.tubes) if (t.held) t.drop(); this.looks++; this.turn(1); this.go('look'); this.say('Remember this color.', '', [['Flip it over', this.mix, 'main']]) }
+  other() { this.scrape = !this.scrape; const b = this.acts.Scraper; if (b) b.textContent = this.scrape ? 'Knife' : 'Scraper' }
+  undo() { const l = this.done.pop(); if (!l) return; this.glass.undo(l.k, l.v); this.tubes[l.k].used -= l.v; this.can() }
+  wipe() { this.wiping = 0; this.done = [] }
+  /** Which buttons make sense right now. */
+  can() { if (this.state !== 'mix') return; const much = this.glass.on.reduce((a, b) => a + b, 0), set = (l, on) => { const b = this.acts[l]; if (b && b.disabled === on) b.disabled = !on }; set('Spray it', much > 0.3); set('Undo', this.done.length > 0); set('Wipe clean', much > 0.02) }
+  load() { if (this.state !== 'mix') return; this.knife.up(); for (const t of this.tubes) if (t.held) t.drop(); this.go('load'); this.asked = this.glass.weighed || 0; this.glass.moved = max(this.glass.moved, 30); this.glass.next = 0; this.mine = null; this.say('', '') }
+  loading(dt) {
+    const { glass, brush: b, s } = this
+    if (!this.mine) { if ((glass.weighed || 0) > this.asked + 1 || s > 0.8) { const on = glass.on; this.mine = Object.fromEntries(this.keys.map((k, i) => [k, on[i]]).filter(([, v]) => v > 0)); this.s = 0; Object.assign(this.card, { here: look(this.target), yours: look(this.mine), wet: 1, cover: 1, off: 0 }); this.card.clean(); b.on = 1; b.full = 0; b.x = 8; b.y = 8; b.a = 0.5 } return }
+    b.want = [1.1, 1.0]; if (s > 0.25 && s < 1.6) { glass.gather(dt * 2.4, dt * 5.5, 1 - exp(-dt * 3.2)); glass.moved = max(glass.moved, 3); if (s > 0.7) glass.shrink(1 - dt * 4.5); b.full = ease((s - 0.5) / 1.0); b.sway = 1 - ease(s / 1.6) }
+    if (s >= 1.6) { glass.clear(); this.travel('board'); this.go('spray'); this.say('Spray it on.', this.first ? 'The color is under the paper. Cover the bare half with yours.' : '', []) }
+  }
+  spraying(dt) {
+    const { card, brush: b } = this; if (this.auto !== undefined) { this.auto += dt / 1.5; const q = min(1, this.auto), n = 6, i = q * n, r = Math.floor(i), f = i - r; this.mist = [0.2 + (r % 2 ? 1 - f : f) * (CARD.a / 2), CARD.b * (0.5 - (r + 0.5) / n)]; if (this.auto >= 1) { this.auto = undefined; this.mist = null } }
+    const m = this.mist; b.press += ((m ? 1 : 0) - b.press) * (1 - exp(-dt * 18)); if (m) { const l = this.lastMist || m; card.spray(l, m, dt * 8.5, 1.3); this.lastMist = m; b.full = max(0.12, b.full - dt * 0.05); const { a } = this.cardAt; b.want = [this.cardAt.x + m[0] * cos(a) - m[1] * sin(a), this.cardAt.y + m[0] * sin(a) + m[1] * cos(a)] } else this.lastMist = null
+    if (card.filled > 0.975 && !m) { this.go('peel'); this.say('Pull off the paper.', this.first ? 'Take the tape and pull it along the seam.' : '', [['Pull it off', () => (this.pulling = true), 'main']]); b.want = this.wide ? [BOARD + 11, 9] : [BOARD + 9, 8] }
+  }
+  peeling(dt) {
+    const { card } = this; card.wet = max(0, card.wet - dt * 0.4); if (this.pulling === true) card.off = min(1, card.off + dt / 1.25); else if (!this.pull && card.off < 0.45) card.off = max(0, card.off - dt * 1.5); else if (!this.pull) this.pulling = true
+    if (card.off >= 1) { card.cover = 0; this.pulling = false; this.pull = null; this.seam() }
+  }
+  seam() {
+    const d = (this.result = apart(this.target, this.mine)), v = verdict(d); this.go('seam'); this.say('', ''); kept.seams.push([kept.n, +d.all.toFixed(2), this.looks]); kept.seams = kept.seams.slice(-200); kept.n++; keep()
+    clearTimeout(this.telling); this.telling = setTimeout(() => { if (this.state !== 'seam') return; this.say(v.head, [v.steps, v.say, this.first ? 'One step is the smallest difference an eye can see.' : ''].filter(Boolean).join(' '), [['Next color', this.round, 'main'], ['Same one again', this.again]]); setTimeout(() => this.recipes(), 230) }, still ? 200 : 1500)
+  }
+  again() { kept.n = max(0, kept.n - 1); keep(); this.round() }
+  recipes() {
+    const M = $('mix'), all = [...new Set([...recipe(this.target), ...recipe(this.mine)].map((x) => x.key))], of = (k) => hex(look({ [k]: 1 }).matt.map((v, i) => v + look({ [k]: 1 }).flop[i] * 0.8)), bar = (name, parts) => `<div><span class="of">${name}</span><div class="bar">${recipe(parts).map((r) => `<i style="flex:${r.share.toFixed(4)};background:${of(r.key)}" title="${r.name}"></i>`).join('')}</div></div>`
+    M.innerHTML = bar('What it was mixed from', this.target) + bar('Yours', this.mine); M.hidden = false; void all
+  }
+  // ---------------------------------------------------------------- hands
+  hands() {
+    const { knife } = this
+    canvas.addEventListener('pointermove', (e) => {
+      this.to = [e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5]; const p = this.view(e); this.last = p
+      if (this.tube) { if (hypot(p[0] - this.from[0], p[1] - this.from[1]) > 0.7) this.moved = true; if (this.moved) this.tube.hand = this.nozzle(p, e) } else if (this.state === 'spray' && this.auto === undefined) { const q = this.tip(e); if (this.mist) this.mist = q; else this.brush.want = this.lift_(e) } else if (this.pull) this.card.off = max(0, min(1, this.pull.off + (this.pull.b - this.onBoard(p)[1]) / (CARD.b * 1.05)))
+      else if (this.hot()) { if (knife.down) for (const c of e.getCoalescedEvents?.() || []) knife.want = this.view(c); knife.want = p }
+      if (!touch) canvas.style.cursor = this.cursor(p)
+    })
+    canvas.addEventListener('pointerdown', (e) => {
+      const p = this.view(e); this.last = p; try { canvas.setPointerCapture(e.pointerId) } catch {}
+      if (this.demo) { this.demo = 0; knife.up(); for (const t of this.tubes) if (t.held) t.drop() }
+      if (this.state === 'spray' && this.auto === undefined) return void (this.mist = this.tip(e))
+      if (this.state === 'peel') return void (this.pull = { b: this.onBoard(p)[1], off: this.card.off, t: this.t })
+      if (!this.hot()) return
+      const t = e.button === 0 && this.under(p); if (t) { this.tube = t; this.from = p; this.moved = false; t.take(); return }
+      if (max(abs(p[0]), abs(p[1])) < 6.4) knife.put(p, e.button === 2 || this.scrape ? SCRAPER : KNIFE)
+    })
+    for (const k of ['pointerup', 'pointercancel']) canvas.addEventListener(k, () => {
+      if (this.tube) { this.tube.drop(); this.tube = null } else if (this.pull) { if (this.t - this.pull.t < 0.25 && abs(this.card.off - this.pull.off) < 0.03) this.pulling = true; this.pull = null } else if (this.mist) this.mist = null; else knife.up()
+    })
+    addEventListener('contextmenu', (e) => e.preventDefault())
+    addEventListener('keydown', (e) => {
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return; const main = document.querySelector('button.main:not(:disabled)'), n = '123456789'.indexOf(e.key)
+      if (e.key === ' ' && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); if (this.state === 'mix') this.peek(); else if (this.state === 'look') this.mix(); else if (this.state === 'spray') this.auto ??= 0; else main?.click() } else if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') { if (this.state === 'spray') this.auto ??= 0; else main?.click() } else if (n >= 0 && this.hot() && this.tubes[n] && !this.tubes[n].held) this.tubes[n].take(); else if (e.key === 'z') this.undo(); else if (e.key === 's' && this.hot()) this.other()
+    })
+    addEventListener('keyup', (e) => { const t = this.tubes['123456789'.indexOf(e.key)]; if (t?.held && t !== this.tube) t.drop() })
+  }
+  hot() { return (this.state === 'mix' || this.state === 'title') && this.flip < 0.02 && !this.demo }
+  nozzle(p, e) { return e.pointerType === 'touch' ? [p[0] - 0.2, p[1] + 1.3] : p }
+  tip(e) { const p = this.view(e); return this.onBoard(e.pointerType === 'touch' ? [p[0] - 0.6, p[1] + 1.1] : p) }
+  lift_(e) { const p = this.view(e); return e.pointerType === 'touch' ? [p[0] - 0.6, p[1] + 1.1] : p }
+  under([x, y]) { return this.tubes.find((t) => { const u = x - t.home.x, v = y - t.home.y, c = cos(t.home.a), s = sin(t.home.a), a = (u * c + v * s) / SIZE, b = (-u * s + v * c) / SIZE; return a > -0.6 && a < 7.1 && abs(b) < 1.28 }) }
+  cursor(p) { return this.state === 'spray' ? 'none' : this.state === 'peel' ? (this.pull ? 'grabbing' : 'grab') : !this.hot() ? 'default' : this.tube ? 'grabbing' : this.under(p) ? 'grab' : max(abs(p[0]), abs(p[1])) < 6.4 ? 'none' : 'default' }
+  // ---------------------------------------------------------------- one moment
   frame(dt) {
-    this.layout(); this.t += dt; const { knife, table, glass } = this
-    if (this.show) { // it plays by itself until somebody takes the knife
-      if (this.t < 2.6) this.ropes.forEach((r, k) => { const s = this.t - k * 0.25; if (s > 0 && s < 1.9) r.flow(dt * (k === 1 && this.keys[1] === 'phthalo' ? 0.42 : 1.15)) })
-      const s = (this.t - 3.1) / 3.4; if (s > 0 && s < 1) { const e = s * s * (3 - 2 * s), a = 2.75 - e * 7.4, r = 2.5 * (1 - 0.72 * e); const p = [r * cos(a) * 1.05, r * sin(a) * 0.92]; if (!knife.down) knife.put(p); else knife.want = p } else if (s >= 1) { knife.up(); this.show = 0 }
-    }
+    this.layout(); this.t += dt; this.s += dt; const { knife, table, glass, card, brush: b, cam } = this
+    if (this.demo) this.play()
+    if (this.trip) { const k = this.trip, to = this.at[this.place]; k.t += dt / (still ? 0.01 : 1.0); const e = ease(k.t); for (const i of ['x', 'y', 'z']) cam[i] = k.from[i] + (to[i] - k.from[i]) * e; if (k.t >= 1) this.trip = null }
+    if (this.turning) { const k = this.turning; k.t += dt / (still ? 0.01 : 0.85); this.flip = k.from + (k.to - k.from) * ease(k.t); if (k.t >= 1) this.turning = null }
+    if (this.state === 'clear') { if (this.wiped < 1) { this.wiped = min(1, this.wiped + dt * 2.2); glass.wipe(-8 + this.wiped * 16, 0, 0.96, -0.28) } else if (!this.trip) this.start() }
+    if (this.wiping !== undefined) { this.wiping += dt * 2.2; glass.wipe(-8 + this.wiping * 16, 0, 0.96, -0.28); if (this.wiping >= 1) { this.wiping = undefined; glass.clear(); for (const t of this.tubes) t.used = 0 } }
+    if (this.state === 'load') this.loading(dt); else if (this.state === 'spray' && !this.trip) this.spraying(dt); else if (this.state === 'peel') this.peeling(dt); else if (this.state === 'mix' && (this.tick = (this.tick || 0) + 1) % 10 === 0) this.can()
+    for (const t of this.tubes) if (t.step(dt) && this.state === 'mix') this.done.push({ k: t.k, v: t.gave })
     knife.step(dt); glass.settle(this.t)
-    for (const i of [0, 1]) this.lean[i] += (this.to[i] * 0.5 + 0.10 * sin(this.t * (0.23 + 0.11 * i)) - this.lean[i]) * (1 - exp(-dt * 3))
-    table.lean = [this.lean[0], -this.lean[1]]
-    table.draw(glass, dt, (t) => { if (!knife.at || (!this.used && !knife.down)) return; const at = { x: knife.at[0], y: knife.at[1], a: knife.handle, lift: knife.lift }, o = { bend: [knife.down ? 0.7 : 0, 0] }; if (knife.tool === SCRAPER) t.scraper(at, o); else t.knife(at, glass, o) })
+    if (b.on) { const w = b.want || [b.x, b.y], e = 1 - exp(-dt * (this.mist ? 26 : 9)), dx = (w[0] - b.x) * e; b.x += dx; b.y += (w[1] - b.y) * e; b.sway += (max(-1, min(1, dx * 6)) - b.sway) * 0.1; b.lift += ((this.mist ? 0.55 : 0.8) - b.lift) * e }
+    const sweep = this.state === 'seam' && !still ? 0.75 * sin(min(this.s, 7) * 1.5) * (1 - ease((this.s - 4) / 3)) : 0; for (const i of [0, 1]) this.lean[i] += (this.to[i] * 0.5 + 0.1 * sin(this.t * (0.23 + 0.11 * i)) + (i ? 0.3 : 1) * sweep - this.lean[i]) * (1 - exp(-dt * 3.5)); table.lean = [this.lean[0], -this.lean[1]]
+    const W = (cam.z * this.w) / this.h; table.view = [cam.x, cam.y, W, cam.z]; table.flip = this.flip
+    table.draw(glass, dt, (T) => {
+      if (cam.x + W / 2 > BOARD - 11 && this.mine) card.draw(T, this.cardAt)
+      if (cam.x - W / 2 < 16) {
+        this.tubes.forEach((t, i) => { if (!t.busy && t.lift < 0.3) T.tube(i, { ...t.at, scale: SIZE, lift: t.lift }, { full: t.full, press: t.press, look: this.last && !this.tube && this.hot() && this.under(this.last) === t ? 1 : 0 }) })
+        if (knife.at && this.flip < 0.5 && (this.demo ? knife.down : knife.down || ((this.state === 'mix' || this.state === 'title') && this.last && max(abs(this.last[0]), abs(this.last[1])) < 6.4)) && !this.tube) { const out = this.flip * 2, at = { x: knife.at[0] + out * 9, y: knife.at[1] - out * 9, a: knife.handle, lift: knife.lift + out }, o = { bend: [knife.down ? 0.7 : 0, 0] }; if (knife.tool === SCRAPER) T.scraper(at, o); else T.knife(at, glass, o) }
+        this.tubes.forEach((t, i) => { if (t.busy || t.lift >= 0.3) T.tube(i, { ...t.at, scale: SIZE, lift: t.lift }, { full: t.full, press: t.press }) })
+      }
+      if (b.on) T.brush({ x: b.x, y: b.y, a: b.a, lift: b.lift }, { paint: card.yours, full: b.full, press: b.press, sway: b.sway })
+    })
   }
 }
 async function start() {
-  const gl = context(canvas); if (!gl) return ($('say').textContent = 'This needs a graphics card, and your browser can’t reach one right now (WebGL 2).')
-  const P = { glass: Glass.programs(gl), table: Table.programs(gl) }
+  const gl = context(canvas); if (!gl) return void ($('say').textContent = 'This needs a graphics card, and your browser can’t reach one right now (WebGL 2).')
+  const P = { glass: Glass.programs(gl), table: Table.programs(gl), card: Card.programs(gl) }
   await Promise.all([compiled(Object.values(P).flatMap((x) => Object.values(x))), ...['620 90px Archivo', '400 34px Archivo'].map((f) => document.fonts.load(f))])
   const app = (window.app = new App(gl, P)); let last = performance.now(); const loop = (t) => { requestAnimationFrame(loop); const dt = min(0.05, (t - last) / 1000); last = t; if (dt > 0) app.frame(dt) }; requestAnimationFrame(loop)
 }

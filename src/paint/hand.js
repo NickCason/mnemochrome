@@ -14,6 +14,34 @@ export class Rope {
     }
   }
 }
+/** A tube of paint: lies at home until somebody presses it; then it comes along with the hand and lays its rope where the nozzle is. */
+export class Tube {
+  constructor(glass, k, key, home, spot, rate = 1.25) { Object.assign(this, { glass, k, key, home, spot, rate, at: { ...home }, lift: 0, press: 0, used: 0, held: false, auto: 0, r: 0.27, a: Math.random() * TAU, rho: 0.05, out: 1, rest: 0, last: null, gave: 0 }) }
+  get full() { return Math.max(0.3, 1 - this.used / 16) }
+  /** Somebody takes it. at: where the hand wants the nozzle; without it, it goes to its own spot. */
+  take(at = null) { this.held = this.giving = true; this.hand = at; this.auto = 0; this.last = null; this.gave = 0; this.rho = 0.05; this.out = 1 }
+  /** Let go: after a mere tap it still gives a dab. Says nothing; what it gave stands in gave. */
+  drop() { this.held = false; if (this.gave < 0.2) this.auto = 0.32 - this.gave }
+  get busy() { return this.held || this.auto > 0 }
+  /** One moment. Says true once it is done giving. */
+  step(dt) {
+    const goal = this.busy ? this.hand || this.spot : null, { at, home } = this, e = 1 - Math.exp(-dt * (this.busy ? 15 : 9)), to = goal ? { x: goal[0], y: goal[1], a: home.a + (home.a < -1 ? 0.18 : -0.22) } : home
+    at.x += (to.x - at.x) * e; at.y += (to.y - at.y) * e; at.a += (to.a - at.a) * e; this.lift += ((goal ? 0.9 : 0) - this.lift) * e
+    const over = goal && Math.hypot(at.x - goal[0], at.y - goal[1]) < 0.4 && Math.max(Math.abs(at.x), Math.abs(at.y)) < this.glass.rim - 0.35; this.press += ((over ? 1 : 0) - this.press) * (1 - Math.exp(-dt * 12))
+    if (over && this.press > 0.3) { let v = this.rate * this.press * dt; if (!this.held) (v = Math.min(v, this.auto)), (this.auto -= v), this.auto < 1e-3 && (this.auto = 0); this._lay(v) } else this.last = null
+    if (this.giving && !this.busy) { this.giving = false; return this.gave > 0 }
+    return false
+  }
+  /** Lays so much of its rope: along the way when the hand goes on, round and round where it stays. */
+  _lay(volume) {
+    const { r, at, glass } = this, was = this.last || [at.x, at.y], way = Math.hypot(at.x - was[0], at.y - was[1]), whole = 0.86 * Math.PI * r * r, long = Math.max(volume / whole, way), thin = Math.sqrt(volume / long / (0.86 * Math.PI)), n = Math.max(1, Math.ceil(long / 0.034)), curl = Math.max(0, 1 - way / Math.max(volume / whole, 1e-6))
+    for (let i = 1; i <= n; i++) {
+      const s = i / n, q = Math.max(this.rho, 0.17), ds = (long / n) * curl; this.a += ds / q; this.rho += (this.out * (r * 1.72) * ds) / (TAU * q); if (this.rho > 0.9) this.out = -1; else if (this.rho < 0.05) this.out = 1; if (curl < 0.2) this.rho *= 0.94
+      glass.squeeze(this.k, volume / n, was[0] + (at.x - was[0]) * s + this.rho * Math.cos(this.a) * curl, was[1] + (at.y - was[1]) * s + this.rho * Math.sin(this.a) * curl, Math.max(0.1, thin))
+    }
+    this.last = [at.x, at.y]; this.gave += volume; this.used += volume
+  }
+}
 const { hypot, exp, min, max, PI, atan2, abs, ceil, sign } = Math
 /** What the hand leads: the knife, or the scraper. It goes exactly the way it is shown, a little behind, and in curves, not in corners; the wrist is calm and turns only slowly. What one sees of the blade is what touches the paint. */
 export class Knife {

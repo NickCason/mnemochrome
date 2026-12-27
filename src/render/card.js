@@ -22,9 +22,9 @@ vec4 mist(vec2 p){float m=texture(uMist,p/uRoom+.5).x,n=noise(p*70.)*.55+noise(p
 /** The card itself, as it lies there: colour, and in w where paint stands wet on it. */
 vec4 card(vec2 p){
   vec2 h=uCard.xy*.5;vec3 paper=vec3(.80,.80,.79)*(1.+.02*grain(p*1.3));float inside=smoothstep(uPx,-uPx,box(p,h-uCard.z,.02)),left=step(p.x,0.);
-  vec3 prime=vec3(.66,.66,.655)*(1.+.03*grain(p)),c=mix(paper,mix(prime,uHere*(1.+.010*grain(p)),left),inside);
+  vec3 prime=vec3(.66,.66,.655)*(1.+.03*grain(p)),c=mix(mix(paper,prime,inside),uHere*(1.+.010*grain(p)),left);
   float m=mist(p).x*(1.-left);c=mix(c,uYours*(1.+.010*grain(p)),m);
-  if(uGlit.x+uGlit.y>0.){vec3 n=normalize(vec3((turn(p)-vec2(-1.6,1.2))*.036,1.));if(left>.5&&uGlit.x>0.)c+=inside*flakes(uHereF,uHereB,uGlit.x,n,p);else if(left<.5&&uGlit.y>0.)c+=m*flakes(uYoursF,uYoursB,uGlit.y,n,p);}
+  if(uGlit.x+uGlit.y>0.){vec3 n=normalize(vec3((turn(p)-vec2(-1.6,1.2))*.036,1.));if(left>.5&&uGlit.x>0.)c+=flakes(uHereF,uHereB,uGlit.x,n,p);else if(left<.5&&uGlit.y>0.)c+=m*flakes(uYoursF,uYoursB,uGlit.y,n,p);}
   // the edge of the tape: where mist has crept against it stands the finest line, and that is gone once it is dry
   return vec4(c,m*uCard.w);}
 /** Paper and tape over the first half: q in the card's directions; r: which colour, a: is it there. */

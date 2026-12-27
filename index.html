@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Mnemochrome</title>
-<meta name="description" content="See a color. It goes away. Mix it back.">
+<meta name="description" content="See a color. Flip it over. Mix it back from memory, with real paint.">
 <meta name="theme-color" content="#949494">
 <link rel="preload" href="/font/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
-<canvas id="gl"></canvas>
-<p id="say">Paint, for now. Left button: knife. Right button: scraper.</p>
-<button id="tool">Take the scraper</button>
-<button id="again">Other colours</button>
+<canvas id="gl" tabindex="-1" aria-label="A table with a palette, tubes of paint and a palette knife"></canvas>
+<div id="words" class="gone" aria-live="polite"><h1 id="big"></h1><p id="small"></p><div id="mix" hidden></div></div>
+<div id="acts"></div>
+<p id="say"></p>
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

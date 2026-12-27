@@ -11,7 +11,7 @@ const PLAIN = { matt: [0.5, 0.5, 0.5], face: [0, 0, 0], flop: [0, 0, 0], spark: 
 export class Table {
   static programs(gl) { const P = (v, f, n) => new Program(gl, v, f, n); return { ground: P(S.FULL, S.GROUND_F, 'ground'), table: P(S.FULL, S.TABLE_F, 'table'), tube: P(O.PLACE, O.TUBE_F, 'tube'), knife: P(O.PLACE, O.KNIFE_F, 'knife'), brush: P(O.PLACE, O.BRUSH_F, 'brush'), scraper: P(O.PLACE, O.SCRAPER_F, 'scraper') } }
   constructor(gl, canvas, programs) {
-    Object.assign(this, { gl, canvas, p: programs, t: 0, lean: [0, 0], view: [0, 0, 16, 16], glass: { x: 0, y: 0 } }); this.none = gl.createVertexArray()
+    Object.assign(this, { gl, canvas, p: programs, t: 0, lean: [0, 0], view: [0, 0, 16, 16], glass: { x: 0, y: 0 }, flip: 0, back: null }); this.none = gl.createVertexArray()
     const eye = [0, 1, 2].flatMap((c) => RGB.map((v) => v[c])); this.eye = new Float32Array(eye); this.palette([])
   }
   /** The paints on the table today, up to seven. */
@@ -35,11 +35,11 @@ export class Table {
   brush(at, { paint = null, full = 1, press = 0, sway = 0 } = {}) { const c = paint || PLAIN; this.thing('brush', { ...at, box: [-1.4, 11, -2.6, 2.6] }, { uPaint: [...c.matt, paint ? full : 0], uBend: [press, sway], uFaceP: c.face, uFlopP: c.flop, uSparkP: c.spark }) }
   draw(glass, dt = 0, things = null) {
     const { gl, p } = this; this.t += dt; glass.surface()
-    const { width: W, height: H } = this.canvas, where = { uView: this.view, uGlass: [this.glass.x, this.glass.y, glass.rim, glass.rim], uPx: this.view[2] / W }, now = [W, H, ...this.view, this.glass.x, this.glass.y].join()
+    const { width: W, height: H } = this.canvas, f = this.flip * Math.PI, back = this.back || PLAIN, where = { uView: this.view, uGlass: [this.glass.x, this.glass.y, glass.rim, glass.rim], uFlip: [Math.cos(f), Math.sin(f), Math.sin(f) * (glass.rim + 0.5), 38], uPx: this.view[2] / W }, now = [W, H, ...this.view, this.glass.x, this.glass.y, this.flip].join()
     gl.bindVertexArray(this.none)
     if (now !== this.drawn) { if (this.ground?.w !== W || this.ground?.h !== H) { if (this.ground) { gl.deleteTexture(this.ground.t); gl.deleteFramebuffer(this.groundF.f) } this.ground = texture(gl, W, H, 'rgba16f'); this.groundF = target(gl, [this.ground]) } bind(gl, this.groundF); p.ground.use({ ...where, uLean: this.lean }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); this.drawn = now }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.canvas.width, this.canvas.height)
-    p.table.use({ ...where, uGround: this.ground, uLean: this.lean, uT: this.t % 7, ...this.paint, uA: glass.a, uB: glass.b, uHigh: glass.high, uLow: glass.low[1], uSize: [glass.w, glass.h] })
+    p.table.use({ ...where, uGround: this.ground, uLean: this.lean, uT: this.t % 7, ...this.paint, uA: glass.a, uB: glass.b, uHigh: glass.high, uLow: glass.low[1], uSize: [glass.w, glass.h], uBack: back.matt, uBackF: back.face, uBackB: back.flop, uBackG: back.spark })
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     if (things) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); things(this); gl.disable(gl.BLEND) }
   }

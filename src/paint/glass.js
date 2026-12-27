@@ -100,7 +100,8 @@ const REST = `out vec4 o;void main(){o=vec4(.075,0.,0.,1.);}`
 /** What the hand can hold. long, broad: half the length and breadth of its blade; left: how much of the paint stays behind, how much the raised front lets in, how much more stays of a high pile; roll: how much colours change places far off and next to each other
 where paint lies thin, how strongly it is squeezed out at the ends, how thin that is; stick: how fast wet paint parts between steel and glass, how much both change, how much the blade can hold; stiff: how high paint stands round about it. */
 export const KNIFE = { long: 1.2, broad: 0.46, left: [0.15, 0.72, 0.2], roll: [0.002, 0.008, 0.44, 0.1], stick: [0.03, 0.006, 0.14], stiff: 0.6 }
-export const SCRAPER = { long: 1.9, broad: 0.2, left: [0.004, 0.25, 0], roll: [0, 0.004, 0.2, 0.1], stick: [0, 0, 0.07], stiff: 0.6, sweep: 1 }
+// The scraper takes the glass bare, but it can only shove so much height before it: over what stands higher it glides. Otherwise it squeezes all paint into one wall, and in a wall all colours become one.
+export const SCRAPER = { long: 1.9, broad: 0.2, left: [0.004, 0.25, 0.6], roll: [0, 0.004, 0.2, 0.1], stick: [0, 0, 0.07], stiff: 0.6, sweep: 1 }
 export class Glass {
   static programs(gl) { const P = (f, n) => new Program(gl, QUAD, f, n); return { push: P(PUSH, 'push'), roll: P(ROLL, 'roll'), stick: P(STICK, 'stick'), slant: P(SLANT, 'slant'), work: P(WORK, 'work'), rest: P(REST, 'rest'), squeeze: P(SQUEEZE, 'squeeze'), wipe: P(WIPE, 'wipe'), slump: P(SLUMP, 'slump'), weigh: P(WEIGH, 'weigh'), give: P(GIVE, 'give'), gather: P(GATHER, 'gather'), height: P(HEIGHT, 'height'), soft: P(SOFT, 'soft') } }
   /** sheet: how large the glass is; round it lies as much of the table as paint can reach; fine: so many cells to a centimetre, a multiple of five. */
@@ -133,7 +134,7 @@ export class Glass {
   _right() {
     const [a, b] = this.sums, { F } = this, one = 1 / this.fine ** 2, is = Array(7).fill(0), off = Array(7).fill(0), r = this.rim / FIELD
     for (let y = 0, i = 0; y < F; y++) for (let x = 0; x < F; x++, i += 4) { const out = max(abs(x + 0.5 - F / 2), abs(y + 0.5 - F / 2)) > r; for (let k = 0; k < 7; k++) { const v = (k < 4 ? a[i + k] : b[i + k - 4]) * one; is[k] += v; if (out) off[k] += v } }
-    this.weight = is; this.off = off; this.stuck = this.asked.map((v, i) => max(0, v - is[i]))                         // (what is missing sticks to the knife)
+    this.weighed = (this.weighed || 0) + 1; this.weight = is; this.off = off; this.stuck = this.asked.map((v, i) => max(0, v - is[i]))                         // (what is missing sticks to the knife)
   }
   clear() { this.gen++; const { gl } = this; for (const s of [...this.s, ...this.film, { f: this.workF }]) { bind(gl, s.f); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT) } this.all.fill(0); this.off.fill(0); this.stuck.fill(0); this.last = this.live = null; this.moved = 0; this.touched = undefined; this.dirty = true }
   /** Runs one of the programs on the part of the field it can change: [x0, y0, x1, y1] in cells, or all of it. The two pictures take turns; whatever the last program changed is drawn once more, so that the other picture catches up. */
@@ -147,7 +148,7 @@ export class Glass {
   _box(x, y, r) { const c = (v) => max(0, min(this.W, v)), X = (x + this.w / 2) * this.fine, Y = (y + this.w / 2) * this.fine, R = r * this.fine; return [c(Math.floor(X - R)), c(Math.floor(Y - R)), c(ceil(X + R)), c(ceil(Y + R))] }
   _live(b) { const l = this.live; this.live = l ? [min(l[0], b[0]), min(l[1], b[1]), max(l[2], b[2]), max(l[3], b[3])] : b }
   /** A program that works on the film of the blade. */
-  _film(name, set) { const { gl, V } = this, [s, d] = this.film; bind(gl, d.f); this.p[name].use({ uSize: [1, 1], uIn: [0, 0, V, V], uLot: (this.lot = (this.lot + 1) >>> 0), ...set, ...(name === 'slant' ? { uA: s.t[0], uB: s.t[1] } : { uFilmA: s.t[0], uFilmB: s.t[1] }) }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); this.film.reverse() }
+  _film(name, set) { const { gl, V } = this, [s, d] = this.film; bind(gl, d.f); this.p[name].use({ uSize: [1, 1], uIn: [0, 0, V, V], uLot: (this.lot = (this.lot + 1) >>> 0), ...set, ...(name !== 'stick' ? { uA: s.t[0], uB: s.t[1] } : { uFilmA: s.t[0], uFilmB: s.t[1] }) }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); this.film.reverse() }
   /** Turns the film so that it lies as the blade lies. */
   _lie(a) { let d = a - this.lies; while (d > Math.PI / 2) d -= Math.PI; while (d < -Math.PI / 2) d += Math.PI; if (abs(d) < 0.04) return; this.lies = a; const n = ceil(abs(d) / 0.6), q = d / n, t = -Math.tan(q / 2); for (let i = 0; i < n; i++) for (const S of [[0, t, 0], [1, sin(q), 0], [0, t, 0]]) this._film('slant', { uS: S }) }
   /** The knife goes from one place to another. a: which way its blade lies, turned: which way it lay before; without them it lies across the way. Every step is exactly one cell long; what is left over waits for the next time: steps of unequal length would show as rungs in the paint. */
@@ -173,6 +174,10 @@ export class Glass {
     const high = volume / (0.465 * Math.PI * r * r), one = Array(8).fill(0); one[k] = 1; const b = this._box(x, y, r * 1.1); this._live(this._box(x, y, r + 0.6))
     this._pass('squeeze', { uP: [x, y, r, high], uAddA: one.slice(0, 4), uAddB: one.slice(4) }, b)
   }
+  /** All of it grows less by the same share. */
+  shrink(f) { const m = [f, f, f, f]; this._pass('give', { uMulA: m, uMulB: m }) }
+  /** Takes so much of paint number k back again, wherever it has got to by now. */
+  undo(k, volume) { const f = this.all[k] > 0 ? max(0, 1 - volume / this.all[k]) : 0, m = Array(8).fill(1), S = () => ({ uMulA: m.slice(0, 4), uMulB: m.slice(4) }); m[k] = f; this._pass('give', S()); this._film('give', S()); for (const l of [this.all, this.off, this.stuck, ...(this.asked ? [this.asked] : [])]) l[k] *= f; this.gen++; this.moved = max(this.moved, 4); this.next = 0 }
   wipe(x, y, dx, dy) { this._pass('wipe', { uP: [x, y, dx, dy] }) }
   gather(inward, turn, one) { this._pass('gather', { uG: [inward, turn, one], ...this.truth }) }
   /** Surface and soft surface, where something has changed. */

@@ -5,9 +5,9 @@ import { toLab, toRGB, rgbLab, shown, steps } from '../paint/light.js'
 /** Dice that fall the same way for the same number. */
 export const dice = (seed) => { let s = (Math.imul((seed | 0) ^ 0x2f6e2b1, 0x9e3779b1) >>> 1) % 2147483646 + 1; const r = () => (s = (s * 48271) % 2147483647) / 2147483647; for (let i = 0; i < 5; i++) r(); return r }
 
-/** The first ones, one new thing after the other. near: the colour lies beside the palette, for once: here one learns to mix, not to remember. */
+/** The first ones, one new thing after the other. */
 export const FIRST = [
-  { tubes: ['yellow', 'cerulean'], parts: { yellow: 2, cerulean: 1 }, near: true },
+  { tubes: ['yellow', 'cerulean'], parts: { yellow: 2, cerulean: 1 }, },
   { tubes: ['magenta', 'white'], parts: { magenta: 1, white: 2.5 } },
   { tubes: ['red', 'yellow', 'white'], parts: { red: 1, yellow: 1.5, white: 1.5 } },
   { tubes: ['ultramarine', 'magenta', 'white'], parts: { ultramarine: 2, magenta: 0.8, white: 3 } },

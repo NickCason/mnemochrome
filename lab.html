@@ -6,6 +6,8 @@ window.look = look
 import { Glass } from './src/paint/glass.js'
 import { Table } from './src/render/table.js'
 import { Knife } from './src/paint/hand.js'
+import { SCRAPER, KNIFE } from './src/paint/glass.js'
+Object.assign(window, { SCRAPER, KNIFE })
 const { min, max } = Math
 import { Card } from './src/render/card.js'
 await Promise.all(['620 90px Archivo', '400 34px Archivo'].map((f) => document.fonts.load(f)))
@@ -18,8 +20,8 @@ window.coil = (k, volume, x, y, r = 0.27) => { const way = volume / (Math.PI * r
   for (let i = 0; i < n; i++) { const ds = way / n; a += ds / Math.max(rho, 0.16); rho += out * (gap * ds) / (2 * Math.PI * Math.max(rho, 0.16)); if (rho > 0.95) out = -1; glass.squeeze(k, volume / n, x + rho * Math.cos(a), y + rho * Math.sin(a), r) } }
 /** The knife along a line of points, as a hand would lead it: so many centimetres a second. */
 window.hand = new Knife(glass); window.after = () => {}
-window.knife = (pts, speed = 16) => { const P = [], n = pts.length; for (let i = 1; i < n; i++) { const a = pts[max(0, i - 2)], b = pts[i - 1], c = pts[i], d = pts[min(n - 1, i + 1)], l = Math.hypot(c[0] - b[0], c[1] - b[1]), m = Math.ceil(l / (speed / 60)); for (let k = 1; k <= m; k++) { const t = k / m; P.push([0, 1].map((j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t))) } }
-  hand.put(pts[0]); let t = 0; for (const p of P) { hand.want = p; hand.step(1 / 60); glass.settle((t += 1 / 60)); after() } for (let i = 0; i < 20; i++) { hand.step(1 / 60); glass.settle((t += 1 / 60)) } hand.down = false; hand.step(1 / 60) }
+window.knife = (pts, speed = 16, tool = KNIFE) => { const P = [], n = pts.length; for (let i = 1; i < n; i++) { const a = pts[max(0, i - 2)], b = pts[i - 1], c = pts[i], d = pts[min(n - 1, i + 1)], l = Math.hypot(c[0] - b[0], c[1] - b[1]), m = Math.ceil(l / (speed / 60)); for (let k = 1; k <= m; k++) { const t = k / m; P.push([0, 1].map((j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t))) } }
+  hand.put(pts[0], tool); let t = 0; for (const p of P) { hand.want = p; hand.step(1 / 60); glass.settle((t += 1 / 60)); glass.surface(); after() } for (let i = 0; i < 20; i++) { hand.step(1 / 60); glass.settle((t += 1 / 60)); glass.surface() } hand.down = false; hand.step(1 / 60) }
 window.circle = (x, y, r, turns, a0 = 0, speed) => knife(Array.from({ length: Math.ceil(Math.abs(turns) * 12) + 1 }, (_, i) => { const a = a0 + (i / 12) * 2 * Math.PI * Math.sign(turns); return [x + r * Math.cos(a), y + r * Math.sin(a)] }), speed)
 window.pass = (n) => { for (let i = 0; i < n; i++) glass.settle(i / 60) }
 /** How far from one colour it still is, in steps one can see: the middle of it, and the worst tenth. */

@@ -1,5 +1,5 @@
 // What lies on the table besides the glass: tubes, the knife, the airbrush, the card. All of them are bodies of simple shape, so their surface can be reckoned; and they mirror the same window as the paint.
-import { COMMON } from './shaders.js'
+import { COMMON, PAINT } from './shaders.js'
 
 export const PLACE = `uniform vec4 uView,uAt,uBox;uniform float uScale;out vec2 q;out vec2 x;                     // at: where, which way (as cosine and sine); box: how far the picture of it reaches, behind and before, to the sides
 void main(){vec2 k=vec2(gl_VertexID&1,gl_VertexID>>1);q=mix(uBox.xz,uBox.yw,k);x=uAt.xy+mat2(uAt.z,uAt.w,-uAt.w,uAt.z)*q*uScale;gl_Position=vec4((x-uView.xy)/uView.zw*2.,0.,1.);}`
@@ -21,7 +21,7 @@ float shade(float d,float soft){return .46*smoothstep(soft,-soft*.8,d);}
 vec4 lay(vec3 c,float a,float s){return vec4(screen(c)*a,a+(1.-a)*s);}
 `
 // ---------------------------------------------------------------- a tube of paint: nozzle at 0, the fold at the far end
-export const TUBE_F = `${LIGHT}uniform sampler2D uLabel;uniform vec4 uTube;uniform vec3 uColour;      // tube: how full, which label, how hard it is pressed, how much it is looked at
+export const TUBE_F = `${LIGHT}uniform sampler2D uLabel;uniform vec4 uTube;uniform vec3 uColour,uFaceT,uFlopT;uniform float uSparkT;      // tube: how full, which label, how hard it is pressed, how much it is looked at
 float half_(float s,float full){return s<.42?.285:s<.86?mix(.36,.80,sqrt(clamp((s-.42)/.44,0.,1.))):mix(.80,mix(1.24,1.17,full),smoothstep(.86,5.9,s));}
 float high(float s,float full){float e=smoothstep(1.,6.2,s);return s<.42?.285:s<.86?mix(.36,.80,sqrt(clamp((s-.42)/.44,0.,1.))):mix(.80,.055,mix(pow(e,.62),pow(e,1.9),full))*mix(.80,1.,smoothstep(.0,.5,full));}
 float side(vec2 p,float full){return max(abs(p.y)-half_(clamp(p.x,0.,6.75),full),max(-p.x,p.x-6.72));}
@@ -43,13 +43,14 @@ void main(){
   if(q.x>1.02&&q.x<5.62){                                                               // the printed part: a band in its colour, then paper with its name
     vec2 u=vec2((q.x-1.02)/4.6,.5-q.y/2.5);vec4 t=texture(uLabel,vec2(u.x,(uTube.y+u.y)/7.));vec3 p=vec3(.80,.80,.785);float band=step(q.x,1.92);
     p=mix(p,uColour,band);p=mix(p,vec3(.012),t.r*(1.-band));p*=1.-.10*smoothstep(.02,.0,abs(q.x-1.92))*(1.-band);
-    c=mix(c,matt(n,p,1.4,.14),smoothstep(.0,.03,min(q.x-1.02,5.62-q.x)));}
+    vec3 m=matt(n,p,1.4,.14);if(uSparkT>0.)m=mix(m,matt(n,p*.35,.6,.14)+flakes(uFaceT,uFlopT,uSparkT,turn(normalize(vec3(n.xy*.8,n.z))),q),band);
+    c=mix(c,m,smoothstep(.0,.03,min(q.x-1.02,5.62-q.x)));}
   if(q.x<.10){float r=length(vec2(q.y/.285,(q.x-.0)/.10));c=mix(c,matt(vec3(0.,0.,1.),uColour*.9,2.,.05),smoothstep(.75,.55,abs(q.y)/.285)*smoothstep(.10,.03,q.x));}
   c*=.62+.38*smoothstep(-.02,-.30,d)+.10*smoothstep(3.,.9,q.x);
   c*=1.+.16*uTube.w;o=lay(c,a,s);
 }`
 // ---------------------------------------------------------------- the palette knife: the middle of its blade at 0, the handle beyond
-export const KNIFE_F = `${LIGHT}uniform vec4 uPaint;uniform vec2 uBend;                                // paint: what sticks to the blade, and how much; bend: how it is pressed and tilted
+export const KNIFE_F = `${LIGHT}${PAINT}uniform sampler2D uFilmA,uFilmB;uniform vec3 uLies;uniform vec2 uBend;                                // film: what sticks to the blade; lies: how it is turned against it, how many cells to a centimetre; bend: how it is pressed and tilted
 float blade(vec2 p){float s=(p.x+1.62)/3.1,w=.56*pow(clamp(s*1.9,0.,1.),.62)*mix(1.,.20,smoothstep(.42,1.,s));return max(abs(p.y)-max(w,.105),-p.x-1.62)*.9;}
 float rod(float s){return s<2.62?.10:s<3.15?mix(.20,.25,smoothstep(2.62,2.8,s)):s<9.6?.27+.13*sin(clamp((s-3.15)/3.4,0.,1.)*3.14159)*.55+.10*smoothstep(5.6,8.6,s)-.03*smoothstep(3.6,3.15,s):.37*sqrt(max(0.,1.-pow((s-9.6)/.37,2.)));}
 float all_(vec2 p){float b=p.x<1.6?blade(p):9.,r=p.x>1.1?abs(p.y)-rod(p.x):9.;return max(min(b,r),p.x-9.97);}
@@ -60,8 +61,9 @@ void main(){
   if(q.x<1.75){
     vec3 n=normalize(vec3(-.10*q.x-.16*uBend.x-.20,.20*q.y+.10*uBend.y+.05,1.));float br=noise(vec2(q.x*90.,q.y*3.))-.5;n=normalize(n+vec3(br*.012,0.,0.));c=metal(n,vec3(.80,.81,.82),.05);
     c*=1.-.30*smoothstep(-.05,.0,d);c+=.9*smoothstep(-.03,-.012,d)*smoothstep(.0,-.012,d)*.6;
-    float m=smoothstep(.40,.58,noise(q*vec2(2.1,3.4)+4.)+.35*smoothstep(.6,-1.4,q.x)-.15*smoothstep(.0,1.2,q.x))*uPaint.w;vec2 z=vec2(q.x*1.1,q.y*13.+.6*sin(q.x*1.7))+1.;float h=noise(z);
-    vec3 pn=normalize(vec3((noise(z+vec2(.05,0.))-h)*-1.5,(noise(z+vec2(0.,.05))-h)*-5.,1.));pn=normalize(pn+vec3(n.xy*.8,0.));c=mix(c,matt(pn,uPaint.rgb,12.,.03),m);
+    {vec2 N=vec2(textureSize(uFilmA,0)),u=mat2(uLies.x,uLies.y,-uLies.y,uLies.x)*q*uLies.z/N+.5,e=1.2/N;vec4 fa=vec4(0.),fb=vec4(0.);if(max(abs(u.x-.5),abs(u.y-.5))<.49){for(int i=0;i<4;i++){vec2 k=u+.5*e*vec2(i<2?-1.:1.,i==0||i==2?-1.:1.);fa+=textureLod(uFilmA,k,0.)*.25;fb+=textureLod(uFilmB,k,0.)*.25;}
+      float h=dot(fa,vec4(1.))+dot(fb,vec4(1.));if(h>.0004){vec2 g=vec2(0.);for(int i=0;i<4;i++){vec2 k=vec2(i<2?-1.:1.,i==0||i==2?-1.:1.);g+=k*(dot(textureLod(uFilmA,u+e*1.6*k,0.),vec4(1.))+dot(textureLod(uFilmB,u+e*1.6*k,0.),vec4(1.)));}g*=mat2(uLies.x,uLies.y,-uLies.y,uLies.x);
+        float hides,spark;vec3 face,flop,pc=coat(fa*2.,fb*2.,.45,hides,face,flop,spark);vec3 pn=normalize(vec3(n.xy*.8-g*6.,1.));pc=matt(pn,pc,9.,.03);if(spark>0.)pc+=flakes(face,flop,spark,turn(pn),q);c=mix(c,pc,smoothstep(.0006,.006,h)*hides);}}}
   }else{
     float r=rod(q.x),t=clamp(q.y/r,-1.,1.),dr=(rod(q.x+.02)-rod(q.x-.02))/.04;vec3 n=normalize(vec3(-dr,t,sqrt(max(1.-t*t,.0))+.02));
     if(q.x<2.62)c=metal(n,vec3(.80,.81,.82),.06);
@@ -71,7 +73,7 @@ void main(){
   c*=.70+.30*smoothstep(.0,-.10,d);o=lay(c,a,s);
 }`
 // ---------------------------------------------------------------- the airbrush: its tip at 0, a cup with paint on its back
-export const BRUSH_F = `${LIGHT}uniform vec4 uPaint;uniform vec2 uBend;                                // paint: colour and how full the cup; bend: how far the lever is pressed, how the paint sways
+export const BRUSH_F = `${LIGHT}uniform vec4 uPaint;uniform vec2 uBend;uniform vec3 uFaceP,uFlopP;uniform float uSparkP;                                // paint: colour and how full the cup; bend: how far the lever is pressed, how the paint sways
 float rod(float s){return s<.55?mix(.07,.17,s/.55):s<.62?.215:s<1.35?mix(.25,.33,smoothstep(.62,1.35,s)):s<1.45?.30:s<5.2?.385:s<5.35?.34:s<8.6?mix(.40,.30,smoothstep(5.35,8.6,s)):s<9.0?.33:.33*sqrt(max(0.,1.-pow((s-9.)/.33,2.)));}
 const vec2 CUP=vec2(2.45,0.);
 float all_(vec2 p){float r=max(abs(p.y)-rod(p.x),max(-p.x,p.x-9.33));return min(r,length(p-CUP)-1.0);}
@@ -85,7 +87,7 @@ void main(){
   {vec2 l=q-CUP;float k=length(l);if(k<1.0){vec2 e=l/max(k,1e-3);
     if(k>.86){float z=(k-.93)/.07;c=metal(normalize(vec3(e*z,sqrt(max(1.-z*z,.05)))),vec3(.90,.905,.915),.03);}
     else{float lvl=.80*uPaint.w,in_=smoothstep(lvl+.012,lvl-.012,k);c=metal(normalize(vec3(-e*1.5,.62)),vec3(.90,.905,.915),.08)*(.35+.5*smoothstep(.3,.86,k));
-      float w=.05*sin(k*9.-uT*3.)*uBend.y;vec3 m=normalize(vec3(-e*(smoothstep(lvl-.10,lvl,k)*.9+w)+.05*uBend.y,1.));c=mix(c,matt(m,uPaint.rgb,3.,.03),in_);}
+      float w=.05*sin(k*9.-uT*3.)*uBend.y;vec3 m=normalize(vec3(-e*(smoothstep(lvl-.10,lvl,k)*.9+w)+.05*uBend.y,1.));vec3 pc=matt(m,uPaint.rgb,3.,.03);if(uSparkP>0.)pc+=flakes(uFaceP,uFlopP,uSparkP,turn(m),l);c=mix(c,pc,in_);}
   }else c*=1.-.40*smoothstep(1.35,1.,k);}
   c*=.72+.28*smoothstep(.0,-.08,d);o=lay(c,a,s);
 }`

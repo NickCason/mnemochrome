@@ -13,24 +13,29 @@ export class Rope {
     }
   }
 }
-/** The knife: follows where one wants it, a little behind, and turns its blade across the way it goes. */
+const { hypot, exp, min, max, PI, atan2, abs } = Math
+/** The knife: goes the way it is shown, a little behind, and turns its blade across it as far as a wrist can. What one sees of the blade is what touches the paint. */
 export class Knife {
-  constructor(glass) { Object.assign(this, { glass, at: null, want: null, down: false, a: -0.95, lift: 1, speed: 0, way: [0, -1] }) }
+  constructor(glass) { Object.assign(this, { glass, at: null, path: [], down: false, a: -0.95, lift: 1, speed: 0, way: [0, -1] }) }
+  /** Where it should go next. */
+  set want(p) { if (this.down) { const l = this.path.at(-1) || this.at; if (!l || hypot(p[0] - l[0], p[1] - l[1]) > 0.02) this.path.push([...p]); else if (this.path.length) this.path[this.path.length - 1] = [...p] } else this.path = [[...p]]; if (!this.at) this.at = [...p] }
+  get want() { return this.path.at(-1) || this.at }
+  /** Sets it down at once, right here. */
+  put(p) { this.at = [...p]; this.path = []; this.down = true; this.fresh = true }
   /** One moment. Says how far it went on the glass. */
-  step(dt) {
-    const { want, glass } = this; if (!want) return 0
-    if (!this.at) this.at = [...want]
-    const k = 1 - Math.exp(-dt * 26), from = this.at, to = [from[0] + (want[0] - from[0]) * k, from[1] + (want[1] - from[1]) * k], d = Math.hypot(to[0] - from[0], to[1] - from[1]); let went = 0
-    this.lift += ((this.down ? 0 : 0.8) - this.lift) * (1 - Math.exp(-dt * 22)); this.speed += (d / Math.max(dt, 1e-3) - this.speed) * (1 - Math.exp(-dt * 10))
-    if (this.down && d > 0.012) {
-      if (this.fresh) { this.fresh = false; glass.seed = Math.random() * 90; glass.way = 0 }
-      const m = [glass.w / 2 - 0.5, glass.h / 2 - 0.5], c = (p) => p.map((v, i) => Math.max(-m[i], Math.min(m[i], v))); glass.stroke(c(from), c(to)); went = d
+  step(dt, most = 0.62) {
+    const { glass } = this; if (!this.at) return 0
+    let rest = 0, l = this.at; for (const p of this.path) (rest += hypot(p[0] - l[0], p[1] - l[1])), (l = p)
+    this.lift += ((this.down ? 0 : 0.8) - this.lift) * (1 - exp(-dt * 22)); let go = rest * (1 - exp(-dt * 24)); if (this.down) go = min(go, most); this.speed += (go / max(dt, 1e-3) - this.speed) * (1 - exp(-dt * 10)); let went = 0
+    if (this.down && this.fresh) { this.fresh = false; glass.seed = Math.random() * 90; glass.way = 0 }
+    while (go > 1e-4 && this.path.length) {
+      const p = this.path[0], d = hypot(p[0] - this.at[0], p[1] - this.at[1]); if (d < 1e-4) { this.path.shift(); continue }
+      const s = min(d, go, 0.12), was = this.a, q = [(p[0] - this.at[0]) / d, (p[1] - this.at[1]) / d], to = [this.at[0] + q[0] * s, this.at[1] + q[1] * s], e = 1 - exp(-s * 2.4); this.way = [this.way[0] + (q[0] - this.way[0]) * e, this.way[1] + (q[1] - this.way[1]) * e]
+      if (hypot(...this.way) > 0.25) { let a = atan2(this.way[1], this.way[0]) + PI / 2; const mid = -0.95; while (a > mid + PI / 2) a -= PI; while (a < mid - PI / 2) a += PI; const d = (max(mid - 0.8, min(mid + 0.8, a)) - this.a) * (1 - exp(-s * 2.2)); this.a += max(-s * 0.9, min(s * 0.9, d)) } // the handle stays towards the hand: down and to the right
+      if (this.down) { const m = glass.rim - 0.1, c = (v) => v.map((x) => max(-m, min(m, x))); glass.stroke(c(this.at), c(to), { a: this.a, turned: was }) }
+      this.at = to; went += s; go -= s; if (s >= d - 1e-6) this.path.shift()
     }
-    if (d > 0.004) { // the handle stays towards the hand: down and to the right
-      const s = 1 - Math.exp(-d * 1.5); this.way = [this.way[0] + ((to[0] - from[0]) / d - this.way[0]) * s, this.way[1] + ((to[1] - from[1]) / d - this.way[1]) * s]
-      let a = Math.atan2(this.way[1], this.way[0]) + Math.PI / 2; const mid = -0.95; while (a > mid + Math.PI / 2) a -= Math.PI; while (a < mid - Math.PI / 2) a += Math.PI
-      this.a += (Math.max(mid - 0.75, Math.min(mid + 0.75, a)) - this.a) * (1 - Math.exp(-dt * 7))
-    }
-    this.at = to; return went
+    if (!this.down) glass.held = null
+    return this.down ? went : 0
   }
 }

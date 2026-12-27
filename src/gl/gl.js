@@ -72,6 +72,7 @@ export class Program {
           [gl.FLOAT_VEC3]: (v) => gl.uniform3fv(l, v),
           [gl.FLOAT_VEC4]: (v) => gl.uniform4fv(l, v),
           [gl.INT]: (v) => gl.uniform1i(l, v),
+          [gl.UNSIGNED_INT]: (v) => gl.uniform1ui(l, v),
           [gl.INT_VEC2]: (v) => gl.uniform2iv(l, v),
           [gl.INT_VEC3]: (v) => gl.uniform3iv(l, v),
           [gl.INT_VEC4]: (v) => gl.uniform4iv(l, v),

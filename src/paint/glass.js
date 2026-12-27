@@ -15,7 +15,7 @@ void put(vec4 A,vec4 B){A=max(A,0.);B.xyz=max(B.xyz,0.);float s=dot(A,vec4(1.))+
   float k=S/s;uvec2 p=uvec2(gl_FragCoord.xy);uint h=p.x*1664525u+p.y*22695477u+uLot*1013904223u;h^=h>>16;h*=2246822519u;h^=h>>13;h*=3266489917u;h^=h>>16;uvec4 r=uvec4(h,h>>9,h*48271u>>7,h*69621u>>11)&8191u,q=uvec4(h*39373u>>5,h*16807u>>6,h*40692u>>8,0u)&8191u;
   a=uintBitsToFloat((floatBitsToUint(A*k)+r)&4294959104u);vec3 c=uintBitsToFloat((floatBitsToUint(B.xyz*k)+q.xyz)&4294959104u);b=vec4(c,S-dot(a,vec4(1.))-c.x-c.y-c.z);}
 /** Thick paint stands as long as it is stiff enough for its own weight: the higher it lies, the flatter it must be. So heaps become pools, flat on top and steep at the edge. */
-float stands(float h,float stiff){return min(.90,stiff/max(h,.05));}
+float stands(float h,float stiff){return min(1.6,stiff/max(h,.05));}
 uniform ivec4 uIn;                    // the part of the field at work: paint may only change places when both places lie in it, or some would be lost at its border
 bool within(ivec2 p){return p.x>=uIn.x&&p.y>=uIn.y&&p.x<uIn.z&&p.y<uIn.w;}
 `

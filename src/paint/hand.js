@@ -21,6 +21,7 @@ export class Knife {
   /** Where it should go next. */
   set want(p) {
     if (!this.at) this.at = [...p]
+    if (this.lifting) return void (this.next = [...p])                  // let go of already: it only finishes its way, and follows the hand again once it is off the glass
     if (!this.down) return void (this.path = [[...p]])
     const l = this.last || this.at; if (hypot(p[0] - l[0], p[1] - l[1]) < 0.015) return
     const m = this.mid || l, n = [(l[0] + p[0]) / 2, (l[1] + p[1]) / 2], k = ceil((hypot(l[0] - m[0], l[1] - m[1]) + hypot(n[0] - l[0], n[1] - l[1])) / 0.07) // from the middle of one stretch to the middle of the next, round the corner between them
@@ -29,9 +30,9 @@ export class Knife {
   }
   get want() { return this.last || this.path.at(-1) || this.at }
   /** Sets it down at once, right here. */
-  put(p, tool = KNIFE) { if (tool !== this.tool) this.a += tool === SCRAPER ? PI / 2 : -PI / 2; Object.assign(this, { tool, at: [...p], path: [], last: null, mid: null, down: true, fresh: true, way: [0, 0] }) }
+  put(p, tool = KNIFE) { if (tool !== this.tool) this.a += tool === SCRAPER ? PI / 2 : -PI / 2; Object.assign(this, { tool, at: [...p], path: [], last: null, mid: null, next: null, lifting: false, down: true, fresh: true, way: [0, 0] }) }
   /** Lifts it, once it has arrived where it was led. */
-  up() { if (this.last) this.path.push([...this.last]); this.last = this.mid = null; this.lifting = true }
+  up() { if (!this.down) return; if (this.last) this.path.push([...this.last]); this.last = this.mid = null; this.lifting = true }
   /** Which way the handle points. */
   get handle() { return this.tool === SCRAPER ? this.a - PI / 2 : this.a }
   /** One moment. Says how far it went on the glass. */
@@ -48,7 +49,7 @@ export class Knife {
       if (this.down) glass.stroke(this.at, to, { a: this.a, turned: was, ...this.tool })
       this.at = to; went += s; go -= s; if (s >= d - 1e-6) this.path.shift()
     }
-    if (this.lifting && rest < 0.03) { this.lifting = false; this.down = false; this.path = []; glass.lift(this.a, this.tool) }
+    if (this.lifting && rest < 0.03) { this.lifting = false; this.down = false; this.path = this.next ? [this.next] : []; this.next = null; glass.lift(this.a, this.tool) }
     return this.down ? went : 0
   }
 }

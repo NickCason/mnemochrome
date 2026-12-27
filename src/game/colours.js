@@ -20,7 +20,7 @@ export const WAY = [
   { parts: { orange: 1.2, rose: 0.8, white: 2 }, wrong: ['red'] },
   { parts: { teal: 2, lemon: 1, white: 2 }, wrong: ['cerulean'] },
   { parts: { violet: 0.5, rose: 0.8, white: 3 }, wrong: ['ultramarine', 'magenta'] },
-  { parts: { ochre: 1.2, sienna: 1.6, white: 2 }, wrong: ['orange', 'red'] },
+  { parts: { ochre: 0.8, sienna: 2, white: 2.4 }, wrong: ['orange', 'red'] },
   { parts: { viridian: 1, yellow: 2, umber: 0.6 }, wrong: ['lemon', 'phthalo'] },
   { parts: { gold: 3, magenta: 0.35 } },
   { parts: { pearl: 3, teal: 0.3, violet: 0.1 } },

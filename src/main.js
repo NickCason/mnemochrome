@@ -206,5 +206,3 @@ async function start() {
   clearTimeout(wait); $('acts').textContent = ''; const app = (window.app = new App(gl, P)); let last = performance.now(); const loop = (t) => { requestAnimationFrame(loop); const dt = min(0.05, (t - last) / 1000); last = t; if (dt > 0) app.frame(dt) }; requestAnimationFrame(loop)
 }
 start()
-// On the private preview only: how fast it runs, so that it can be made to run well where it is looked at.
-if (location.port === '8496') { let l = 0, f = [], w = []; const r = (t) => { if (l) { const d = t - l; f.push(d); if (window.app?.knife.down) w.push(d) } l = t; requestAnimationFrame(r) }, m = (a) => { a.sort((x, y) => x - y); return a.length ? [a[a.length >> 1], a[Math.floor(a.length * 0.95)]].map((x) => +x.toFixed(1)) : null }; requestAnimationFrame(r); setInterval(() => { if (w.length > 40) fetch('tempo', { method: 'POST', body: JSON.stringify({ all: m(f), working: m(w), n: w.length, size: [innerWidth, innerHeight, devicePixelRatio], gpu: app.gl.getParameter(app.gl.RENDERER) }) }).catch(() => {}); f = []; w = [] }, 8000) }

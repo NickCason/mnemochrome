@@ -1,15 +1,21 @@
 // A thin layer over WebGL2: programs that know their own uniforms, textures, framebuffers. Nothing else.
 
-export function context(canvas, { antialias = false, depth = false } = {}) {
+/**
+ * The kinds of graphics one can ask for. In Safari each has a queue of its own, and once a single drawing in it has been stopped, everything that is asked for in that queue is dead from the start, for as long as the app stays open
+ * (webkit.org/b/328185). So whoever is refused asks for the next kind.
+ */
+export const KINDS = ['high-performance', 'default', 'low-power']
+
+export function context(canvas, { antialias = false, depth = false, kind = KINDS[0] } = {}) {
   const gl = canvas.getContext('webgl2', {
     alpha: false,
     antialias,
     depth,
     stencil: false,
-    powerPreference: 'high-performance',
+    powerPreference: kind,
     preserveDrawingBuffer: false
   })
-  if (!gl) return null
+  if (!gl || gl.isContextLost()) return null
   // Whole floats to draw into are wanted; where a browser only has halves they do, a little less exactly.
   if (!gl.getExtension('EXT_color_buffer_float')) {
     if (!gl.getExtension('EXT_color_buffer_half_float')) return null
@@ -102,6 +108,67 @@ export class Program {
       if (f) f(o[k])
     }
     return this
+  }
+}
+
+/**
+ * Does the card still draw? Safari does not say when it has stopped the graphics; from then on everything just stays dark. So now and then a single dot is drawn, another brightness each time, and looked at as soon as it is there.
+ */
+export class Pulse {
+  constructor(gl) {
+    const dot = gl.createRenderbuffer()
+    Object.assign(this, { gl, eye: gl.createFramebuffer(), b: gl.createBuffer(), px: new Uint8Array(4), n: 0, want: 0, missed: 0, next: 0, sync: null })
+    gl.bindRenderbuffer(gl.RENDERBUFFER, dot)
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, 1, 1)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.eye)
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, dot)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.b)
+    gl.bufferData(gl.PIXEL_PACK_BUFFER, 4, gl.STREAM_READ)
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+  }
+  _dot() {
+    const { gl } = this
+    this.want = 40 + ((this.n++ * 37) % 200)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.eye)
+    gl.clearColor(this.want / 255, 0, 0, 1)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+  }
+  /** Right now, whatever it takes: for the start, when nobody waits for a picture yet. */
+  get alive() {
+    const { gl, px } = this
+    this._dot()
+    px.fill(0)
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    return Math.abs(px[0] - this.want) < 2
+  }
+  /** Once in every picture; nothing ever waits for it. now: in milliseconds. Says no after two dots in a row that never came. */
+  beats(now) {
+    const { gl, px } = this
+    if (this.sync) {
+      const s = gl.clientWaitSync(this.sync, 0, 0)
+      if (s === gl.TIMEOUT_EXPIRED && now < this.next) return true
+      gl.deleteSync(this.sync)
+      this.sync = null
+      px.fill(0)
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.b)
+      if (s !== gl.TIMEOUT_EXPIRED) gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px)
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+      this.missed = Math.abs(px[0] - this.want) < 2 ? 0 : this.missed + 1
+      if (this.missed) this.next = now + 400
+      return this.missed < 2
+    }
+    if (now < this.next) return true
+    this.next = now + 2500
+    this._dot()
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.b)
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, 0)
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+    this.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    gl.flush()
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    return true
   }
 }
 

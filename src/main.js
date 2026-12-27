@@ -1,5 +1,5 @@
 // The game. One looks at a color on the back of the palette, turns it over, and mixes it back from memory; loads the airbrush, sprays the bare half of a board, and pulls the paper off the other half. Is there a seam?
-import { context, compiled } from './gl/gl.js'
+import { KINDS, Pulse, context, compiled } from './gl/gl.js'
 import { Glass, KNIFE, SCRAPER, BROOM } from './paint/glass.js'
 import { Table } from './render/table.js'
 import { Card, CARD } from './render/card.js'
@@ -314,10 +314,23 @@ async function newest() {
 }
 let back = -1e9 // when somebody last came back to the page
 document.addEventListener('visibilitychange', () => document.hidden || (back = Date.now())); const looked = () => document.hidden && new Promise((y) => { const f = () => document.hidden || (document.removeEventListener('visibilitychange', f), y()); document.addEventListener('visibilitychange', f) })
-/** The graphics card. A tablet does not always hand it out at once, for instance right after a page that used it has ended, and hardly to a page nobody is looking at. So it is asked again a few times, each time with a canvas of its own. */
+/** The graphics card. A tablet does not always hand it out at once, for instance right after a page that used it has ended, and hardly to a page nobody is looking at. So it is asked again a few times, each time with a canvas of its own and for another kind. */
 let why = '' // what the browser itself says about it
 async function graphics() {
-  for (let k = 0; k < 9; k++) { await looked(); let gl = null; canvas.addEventListener('webglcontextcreationerror', (e) => (why = e.statusMessage || why)); try { gl = context(canvas) } catch (e) { why = String(e) } if (gl && !gl.isContextLost()) return gl; if (k === 1) $('small').textContent = 'Waiting for the graphics.'; await rest(200 + k * 350); const c = canvas.cloneNode(false); canvas.replaceWith(c); canvas = c } return null
+  for (let k = 0; k < 15; k++) {
+    await looked()
+    let gl = null
+    canvas.addEventListener('webglcontextcreationerror', (e) => (why = e.statusMessage || why))
+    try { gl = context(canvas, { kind: KINDS[k % 3] }) } catch (e) { why = String(e) }
+    if (gl && !gl.isContextLost()) return gl
+    why ||= 'lost at once'
+    if (k === 3) $('small').textContent = 'Waiting for the graphics.'
+    await rest(k % 3 < 2 ? 60 : 300 + k * 260)
+    const c = canvas.cloneNode(false)
+    canvas.replaceWith(c)
+    canvas = c
+  }
+  return null
 }
 /** The browser has taken the graphics away. Once more from the beginning. With less, if it happened in the middle of the game; just as before, if the page lay in the background or has only just come back from there, because that is where tablets take it from everybody. The plain table only when it keeps happening soon after the start. */
 function again() {
@@ -328,10 +341,11 @@ function again() {
 const torn = () => { try { const t = sessionStorage.getItem('mnemochrome.torn'); sessionStorage.removeItem('mnemochrome.torn'); return t && 'The browser took the graphics away for a moment. This color starts over.' } catch { return '' } }
 /** No graphics to be had. An installed game has no button for loading a page again, so here is one; and whoever goes away to close something and comes back finds it trying again by itself. */
 function refused() {
-  const nr = /OS (\d+[_.]\d+)/.exec(navigator.userAgent)?.[1] || /(?:Version|Firefox|Chrome)\/([\d.]+)/.exec(navigator.userAgent)?.[1] || 'unknown', b = Object.assign(document.createElement('button'), { className: 'main', textContent: 'Try again', onclick: () => location.reload() })
+  const nr = /OS (\d+[_.]\d+)/.exec(navigator.userAgent)?.[1].replace('_', '.') || /(?:Version|Firefox|Chrome)\/([\d.]+)/.exec(navigator.userAgent)?.[1] || 'unknown', b = Object.assign(document.createElement('button'), { className: 'main', textContent: 'Try again', onclick: () => location.reload() })
   note({ boot: 0 })
-  // some have none at all, and no amount of trying again changes that
-  $('small').textContent = !window.WebGL2RenderingContext ? `This browser has no WebGL 2, and the paint is worked out with it. An iPad or iPhone needs version 15 or newer, and Lockdown Mode switched off for this page. (${nr})` : `Your browser can’t reach the graphics right now. Closing other tabs and apps usually helps. (WebGL 2, ${innerWidth} by ${innerHeight}, ${nr}${why ? ', ' + why.slice(0, 90) : ''})`; $('acts').replaceChildren(b); document.addEventListener('visibilitychange', () => document.hidden || location.reload())
+  // some have none at all, and no amount of trying again changes that; and on an iPad or iPhone dead graphics only come back when the app is really closed
+  const small = /iP(ad|hone|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), at = `(WebGL 2, ${innerWidth} by ${innerHeight}, ${nr}${why ? ', ' + why.slice(0, 90) : ''})`
+  $('small').textContent = !window.WebGL2RenderingContext ? `This browser has no WebGL 2, and the paint is worked out with it. An iPad or iPhone needs version 15 or newer, and Lockdown Mode switched off for this page. (${nr})` : small ? `The graphics have stopped, and they only come back when the app is closed completely: swipe it away among the open apps, then open it again. ${at}` : `Your browser can’t reach the graphics right now. Closing other tabs and apps usually helps. ${at}`; $('acts').replaceChildren(b); document.addEventListener('visibilitychange', () => document.hidden || location.reload())
 }
 async function start() {
   // the words come first: on a slow machine the table takes a few seconds
@@ -343,6 +357,7 @@ async function start() {
   const P = { glass: Glass.programs(gl), table: Table.programs(gl), card: Card.programs(gl) }
   try { await Promise.all([compiled(Object.values(P).flatMap((x) => Object.values(x))), ...['620 90px Archivo', '400 34px Archivo'].map((f) => document.fonts.load(f))]) } catch (e) { if (gl.isContextLost()) return; throw e }
   const points = (innerWidth * min(devicePixelRatio || 1, 2)) / 24, room = new Room(gl, lean.level || points < 44 ? '-s' : touch ? '-m' : ''), there = lean.level < 2 && (await room.wait('palette', 'day', 9000)); if (gl.isContextLost()) return
-  clearTimeout(wait); $('acts').textContent = ''; const app = (window.app = new App(gl, P)); setTimeout(() => note({ boot: 0 }), 20000); if (there) app.furnish(room); else { document.body.classList.remove('room'); document.body.classList.add('plain'); if (lean.level < 2) app.late = room } /* on a slow line it grows light with one of the next colors */ let last = performance.now(); const loop = (t) => { requestAnimationFrame(loop); const dt = min(0.05, (t - last) / 1000); app.passed = min(1, (t - last) / 1000); last = t; if (dt > 0) app.frame(dt) }; requestAnimationFrame(loop)
+  const pulse = new Pulse(gl); if (!pulse.alive) return again() // stopped without a word, while everything was being set up
+  clearTimeout(wait); $('acts').textContent = ''; const app = (window.app = new App(gl, P)); setTimeout(() => note({ boot: 0 }), 20000); if (there) app.furnish(room); else { document.body.classList.remove('room'); document.body.classList.add('plain'); if (lean.level < 2) app.late = room } /* on a slow line it grows light with one of the next colors */ let last = performance.now(); const loop = (t) => { requestAnimationFrame(loop); const dt = min(0.05, (t - last) / 1000); app.passed = min(1, (t - last) / 1000); last = t; if (!pulse.beats(t)) { app.frame = pulse.beats = () => true; return again() } if (dt > 0) app.frame(dt) }; requestAnimationFrame(loop)
 }
 start()

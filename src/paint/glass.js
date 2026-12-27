@@ -52,7 +52,7 @@ const SLANT = HEAD + `uniform vec3 uS;void main(){ivec2 p=ivec2(gl_FragCoord.xy)
   if(all(greaterThanEqual(u,ivec2(0)))&&all(lessThan(u,n))){A+=texelFetch(uA,u,0)*(1.-f);B+=texelFetch(uB,u,0)*(1.-f);}if(all(greaterThanEqual(v,ivec2(0)))&&all(lessThan(v,n))){A+=texelFetch(uA,v,0)*f;B+=texelFetch(uB,v,0)*f;}put(A,B);}`
 // Colours mix where paint is sheared, and that is where it lies thin between the blade and the glass: there spots change some of their paint, equal parts, so that no height changes. A thick heap is only pushed, and keeps its colours apart.
 // At the ends of the blade paint is squeezed out, and what is too steep round about it gives way.
-const ROLL = HEAD + BLADE + FILM + `uniform int uFar;uniform float uAhead,uStiff,uClose;uniform ivec2 uO[4];uniform vec4 uRoll;                      // O: who changes with whom; roll: how much far off, how much next to each other, how strongly it is squeezed out at the ends, how thin it must lie to mix
+const ROLL = HEAD + BLADE + FILM + `uniform int uFar;uniform float uAhead,uStiff,uClose,uFlee;uniform ivec2 uO[4];uniform vec4 uRoll;                      // O: who changes with whom; roll: how much far off, how much next to each other, how strongly it is squeezed out at the ends, how thin it must lie to mix
 ivec2 p,n;vec2 r;vec4 a0,b0,A,B;float h;
 float thin(float h){return .006+.994*exp(-h*h/(uRoll.w*uRoll.w));}
 void swap(vec4 a1,vec4 b1,float h1,float w){float m=w*min(h,h1);if(m>0.){A+=m*(a1/h1-a0/h);B+=m*(b1/h1-b0/h);}}
@@ -64,6 +64,9 @@ void main(){p=ivec2(gl_FragCoord.xy);n=textureSize(uA,0);r=gl_FragCoord.xy-uAt;a
     float c=dot(vec2(o),out_)*sign(q)*w*uRoll.z*smoothstep(uBlade.x-.34*uBlade.w,uBlade.x-.02*uBlade.w,abs(q)),hd=c>0.?h:h1,f=c*hd*smoothstep(.01,.16,hd)-d*uClose*smoothstep(.34,.18,off(m)/uBlade.w)*smoothstep(.2,-.4,uAhead*dot(m,uEdge)/uBlade.y)*smoothstep(.001,.012,min(h,h1));                    // f: what this spot gives
     if(f<0.&&h1>0.){A-=a1*(f/h1);B-=b1*(f/h1);}else if(f>0.&&h>0.){A-=a0*(f/h);B-=b0*(f/h);}
     f=min(.14*max(0.,abs(d)-stands(.5*(h+h1),uStiff)/uBlade.w),.13*max(h,h1))*smoothstep(.30,.08,off(m)/uBlade.w);if(f<=0.)continue;if(d>0.){A+=a1*(f/h1);B+=b1*(f/h1);}else{A-=a0*(f/h);B-=b0*(f/h);}}
+  // before a scraper, what is piled too high gets out of the way along its edge, towards the nearer end, and round it
+  if(uFlee>0.&&near<1.)for(int i=0;i<2;i++){ivec2 o=ivec2(round(out_*(i==0?12.:-12.))),u=p+o;if(!within(u))continue;vec2 m=r+vec2(o)*.5;float s=uAhead*dot(m,uEdge)/uBlade.w,q=dot(m,out_),w=smoothstep(-.35,-.15,s)*smoothstep(.95,.6,s)*smoothstep(uBlade.x+.45*uBlade.w,uBlade.x+.15*uBlade.w,abs(q))*smoothstep(0.,14.,abs(q));if(w<=0.)continue;
+    vec4 a1=texelFetch(uA,u,0),b1=texelFetch(uB,u,0);float h1=thick(a1,b1);if(dot(vec2(o),out_)*sign(q)>0.){float f=w*.24*max(0.,h-uFlee);if(f>0.){A-=a0*(f/h);B-=b0*(f/h);}}else{float f=w*.24*max(0.,h1-uFlee);if(f>0.){A+=a1*(f/h1);B+=b1*(f/h1);}}}
   // ahead of the blade the heap gives way while it is pushed: in larger steps, or it would only grow into a tower there, and in a tower all colours become one
   if(uFar>0&&uAhead*dot(r,uEdge)/uBlade.w>-.25)for(int i=0;i<4;i++){ivec2 o=(i==0?ivec2(1,0):i==1?ivec2(-1,0):i==2?ivec2(0,1):ivec2(0,-1))*uFar,u=p+o;if(!within(u))continue;vec2 m=r+vec2(o)*.5;float s=uAhead*dot(m,uEdge)/uBlade.w,w=smoothstep(-.10,.16,s)*smoothstep(1.0,.55,off(m)/uBlade.w);if(w<=0.)continue;
     vec4 a1=texelFetch(uA,u,0),b1=texelFetch(uB,u,0);float h1=thick(a1,b1),d=h1-h,f=w*min(.06*max(0.,abs(d)-stands(.5*(h+h1),uStiff*.7)*float(uFar)/uBlade.w),.11*max(h,h1));if(f<=0.)continue;if(d>0.){A+=a1*(f/h1);B+=b1*(f/h1);}else{A-=a0*(f/h);B-=b0*(f/h);}}
@@ -78,6 +81,8 @@ const WIPE = HEAD + `uniform vec4 uP;void main(){vec2 x=(vUv-.5)*uSize;float d=d
 const GATHER = HEAD + `uniform vec4 uTrueA,uTrueB;uniform vec3 uG;void main(){vec2 x=(vUv-.5)*uSize;float r=length(x);vec2 q=x*(1.+uG.x);float c=cos(uG.y*exp(-r*.35)),s=sin(uG.y*exp(-r*.35));q=vec2(c*q.x-s*q.y,s*q.x+c*q.y);
   vec2 u=q/uSize+.5;vec4 a0=vec4(0.),b0=vec4(0.);for(int i=0;i<4;i++){float k=float(i)*1.5708+r;vec2 o=vec2(cos(k),sin(k))*.05/uSize;a0+=textureLod(uA,u+o,0.)*.25;b0+=textureLod(uB,u+o,0.)*.25;}
   float in_=step(max(abs(u.x-.5),abs(u.y-.5)),.5),h=thick(a0,b0)*in_;a=mix(a0*in_,uTrueA*h,uG.z);b=vec4(mix(b0.xyz*in_,uTrueB.xyz*h,uG.z),0.);}`
+const SUCK = HEAD + `uniform vec3 uC,uG;void main(){vec2 x=(vUv-.5)*uSize-uC.xy;float r=length(x)/uC.z;a=texelFetch(uA,ivec2(gl_FragCoord.xy),0);b=texelFetch(uB,ivec2(gl_FragCoord.xy),0);if(r>=1.)return;float w=smoothstep(1.,.3,r),c=cos(uG.y*w),s=sin(uG.y*w);vec2 q=x*(1.+uG.x*w);q=vec2(c*q.x-s*q.y,s*q.x+c*q.y);
+  vec2 u=(q+uC.xy)/uSize+.5;float k=mix(1.,uG.z,smoothstep(1.,.93,r));a=textureLod(uA,u,0.)*k;b=textureLod(uB,u,0.)*k;}`
 // Left alone, a heap that is too steep slumps, over the edge of the glass too; and what is sharper than thick paint can be grows a little rounder. Where the glass is dry it only goes when pushed: so an edge stays an edge.
 const SLUMP = HEAD + RIM + `uniform float uRound,uMuch;uniform int uFar;uniform vec4 uKnife;uniform sampler2D uLow;void main(){ivec2 p=ivec2(gl_FragCoord.xy),n=textureSize(uA,0);float c=uSize.x/float(n.x);vec4 a0=texelFetch(uA,p,0),b0=texelFetch(uB,p,0),A=a0,B=b0;a=a0;b=b0;if(!within(p))return;vec2 l0=textureLod(uLow,vUv,0.).xy;if(l0.x<=0.)return;                                     // low: how high it lies round about, and how soft it is
   float h=thick(a0,b0),g=ground((vUv-.5)*uSize),moved=0.;
@@ -99,11 +104,13 @@ const WORK = `uniform vec2 uAt,uEdge,uSize;uniform vec4 uBlade;in vec2 vUv;out v
 const REST = `out vec4 o;void main(){o=vec4(.075,0.,0.,1.);}`
 /** What the hand can hold. long, broad: half the length and breadth of its blade; left: how much of the paint stays behind, how much the raised front lets in, how much more stays of a high pile; roll: how much colours change places far off and next to each other
 where paint lies thin, how strongly it is squeezed out at the ends, how thin that is; stick: how fast wet paint parts between steel and glass, how much both change, how much the blade can hold; stiff: how high paint stands round about it. */
-export const KNIFE = { long: 1.2, broad: 0.46, left: [0.15, 0.72, 0.2], roll: [0.002, 0.008, 0.44, 0.1], stick: [0.03, 0.006, 0.14], stiff: 0.6 }
-// The scraper takes the glass bare, but it can only shove so much height before it: over what stands higher it glides. Otherwise it squeezes all paint into one wall, and in a wall all colours become one.
-export const SCRAPER = { long: 1.9, broad: 0.2, left: [0.004, 0.25, 0.6], roll: [0, 0.004, 0.2, 0.1], stick: [0, 0, 0.07], stiff: 0.6, sweep: 1 }
+export const KNIFE = { name: 'knife', long: 1.2, broad: 0.46, left: [0.15, 0.72, 0.2], roll: [0.002, 0.008, 0.44, 0.1], stick: [0.03, 0.006, 0.14], stiff: 0.6 }
+// The scraper takes the glass bare. It can only shove so much height before it; what stands higher flees along its edge and round the ends. Otherwise it squeezes all paint into one wall, and in a wall all colours become one.
+export const SCRAPER = { name: 'scraper', long: 1.9, broad: 0.2, left: [0.002, 0.25, 0], flee: 0.5, roll: [0, 0.004, 0.2, 0.1], stick: [0, 0, 0.07], stiff: 0.6, sweep: 1 }
+/** The same when it gathers everything by itself: then nothing may get away round its ends. */
+export const BROOM = { ...SCRAPER, flee: 0 }
 export class Glass {
-  static programs(gl) { const P = (f, n) => new Program(gl, QUAD, f, n); return { push: P(PUSH, 'push'), roll: P(ROLL, 'roll'), stick: P(STICK, 'stick'), slant: P(SLANT, 'slant'), work: P(WORK, 'work'), rest: P(REST, 'rest'), squeeze: P(SQUEEZE, 'squeeze'), wipe: P(WIPE, 'wipe'), slump: P(SLUMP, 'slump'), weigh: P(WEIGH, 'weigh'), give: P(GIVE, 'give'), gather: P(GATHER, 'gather'), height: P(HEIGHT, 'height'), soft: P(SOFT, 'soft') } }
+  static programs(gl) { const P = (f, n) => new Program(gl, QUAD, f, n); return { push: P(PUSH, 'push'), roll: P(ROLL, 'roll'), stick: P(STICK, 'stick'), slant: P(SLANT, 'slant'), work: P(WORK, 'work'), rest: P(REST, 'rest'), squeeze: P(SQUEEZE, 'squeeze'), wipe: P(WIPE, 'wipe'), slump: P(SLUMP, 'slump'), weigh: P(WEIGH, 'weigh'), give: P(GIVE, 'give'), gather: P(GATHER, 'gather'), suck: P(SUCK, 'suck'), height: P(HEIGHT, 'height'), soft: P(SOFT, 'soft') } }
   /** sheet: how large the glass is; round it lies as much of the table as paint can reach; fine: so many cells to a centimetre, a multiple of five. */
   constructor(gl, programs, sheet = 10.4, fine = 100, table = 1.3) {
     const w = 2 * round((sheet / 2 + table) / FIELD) * FIELD, W = round(w * fine), F = round(w / FIELD)
@@ -153,7 +160,7 @@ export class Glass {
   _lie(a) { let d = a - this.lies; while (d > Math.PI / 2) d -= Math.PI; while (d < -Math.PI / 2) d += Math.PI; if (abs(d) < 0.04) return; this.lies = a; const n = ceil(abs(d) / 0.6), q = d / n, t = -Math.tan(q / 2); for (let i = 0; i < n; i++) for (const S of [[0, t, 0], [1, sin(q), 0], [0, t, 0]]) this._film('slant', { uS: S }) }
   /** The knife goes from one place to another. a: which way its blade lies, turned: which way it lay before; without them it lies across the way. Every step is exactly one cell long; what is left over waits for the next time: steps of unequal length would show as rungs in the paint. */
   stroke([x0, y0], [x1, y1], { a = null, turned = a, ...tool } = {}) {
-    const { long, broad, left, roll, stick, stiff, sweep = 0, close = 0.12 } = { ...KNIFE, ...tool, ...this.hold }
+    const { long, broad, left, roll, stick, stiff, sweep = 0, close = 0.12, flee = 0 } = { ...KNIFE, ...tool, ...this.hold }
     if (this.way && this.pen) [x0, y0] = this.pen; else this.pen = [x0, y0]
     const { fine, w } = this, l = hypot(x1 - x0, y1 - y0), T = l > 1e-6 ? [(x1 - x0) / l, (y1 - y0) / l] : [0, 0], per = (abs(T[0]) + abs(T[1])) * (sweep ? 1.9 : 1), n = Math.floor(l * fine * per); if (!n) return
     const d = n / (fine * per), go = [T[0] / per, T[1] / per], R = 0.36
@@ -162,7 +169,7 @@ export class Glass {
       const k = (i + 0.5) / n, x = x0 + T[0] * d * k, y = y0 + T[1] * d * k, at = [X(x), X(y)]; this.way += d / n
       const q = a === null ? 0 : turned + (a - turned) * k, e = a === null ? T : [-sin(q), cos(q)], f = e[0] * T[0] + e[1] * T[1]; this.front = i || this.way > d / n + 1e-9 ? this.front + (f - this.front) * 0.05 : f
       const B = { uAt: at, uEdge: e, uBlade: blade, uRimAt: [this.W / 2, this.rim * fine], uStiff: stiff }, rx = (abs(e[1]) * long + abs(e[0]) * broad + R) * fine, ry = (abs(e[0]) * long + abs(e[1]) * broad + R) * fine, cl = (v) => max(0, min(this.W, v)), box = [cl(Math.floor(at[0] - rx)), cl(Math.floor(at[1] - ry)), cl(ceil(at[0] + rx)), cl(ceil(at[1] + ry))]; this._pass('push', { ...B, uGo: go, uSweep: sweep ? 0.85 : 0, uFilm: sweep ? 0.1 : 1, uNick: this.nick, uLeft: left, uFront: this.front }, box)
-      if (this.odd++ % 3 === 2) { if (stick[0]) this._lie(q); const O = [], F = { uOrg: [Math.floor(at[0]) - this.V / 2, Math.floor(at[1]) - this.V / 2], uStick: stick, uFilmA: this.film[0].t[0], uFilmB: this.film[0].t[1] }; for (let j = 0; j < 4; j++) { const r = Math.random(), g = Math.random() * 6.2832, l = (0.05 + 0.75 * r) * broad * 1.7 * fine * cos(g), c = (0.02 + 0.13 * r) * fine * sin(g); O.push(round(e[0] * l - e[1] * c), round(e[1] * l + e[0] * c)) } const far = 8, ah = this.front > 0 ? 1 : -1, X_ = e[0] * ah * 0.8 * fine, Y_ = e[1] * ah * 0.8 * fine, wide = [cl(box[0] + Math.floor(min(0, X_))), cl(box[1] + Math.floor(min(0, Y_))), cl(box[2] + ceil(max(0, X_))), cl(box[3] + ceil(max(0, Y_)))]; this._pass('roll', { ...B, uO: O, uAhead: this.front, uFar: far,  uRoll: roll, uClose: close, ...F }, wide); const old = this.s[1].t; if (stick[0]) this._film('stick', { ...B, ...F, uA: old[0], uB: old[1], uIn: wide }) }
+      if (this.odd++ % 3 === 2) { if (stick[0]) this._lie(q); const O = [], F = { uOrg: [Math.floor(at[0]) - this.V / 2, Math.floor(at[1]) - this.V / 2], uStick: stick, uFilmA: this.film[0].t[0], uFilmB: this.film[0].t[1] }; for (let j = 0; j < 4; j++) { const r = Math.random(), g = Math.random() * 6.2832, l = (0.05 + 0.75 * r) * broad * 1.7 * fine * cos(g), c = (0.02 + 0.13 * r) * fine * sin(g); O.push(round(e[0] * l - e[1] * c), round(e[1] * l + e[0] * c)) } const far = 8, ah = this.front > 0 ? 1 : -1, X_ = e[0] * ah * 0.8 * fine, Y_ = e[1] * ah * 0.8 * fine, wide = [cl(box[0] + Math.floor(min(0, X_))), cl(box[1] + Math.floor(min(0, Y_))), cl(box[2] + ceil(max(0, X_))), cl(box[3] + ceil(max(0, Y_)))]; this._pass('roll', { ...B, uO: O, uAhead: this.front, uFar: far,  uRoll: roll, uClose: close, uFlee: flee, ...F }, wide); const old = this.s[1].t; if (stick[0]) this._film('stick', { ...B, ...F, uA: old[0], uB: old[1], uIn: wide }) }
     }
     this.pen = [x0 + T[0] * d, y0 + T[1] * d]; { const q = a === null ? 0 : a; this._soft('work', { uAt: this.pen, uEdge: a === null ? T : [-sin(q), cos(q)], uSize: [w, w], uBlade: [long, broad, 0, 0] }, this.gl.MAX) }
   }
@@ -174,6 +181,12 @@ export class Glass {
     const high = volume / (0.465 * Math.PI * r * r), one = Array(8).fill(0); one[k] = 1; const b = this._box(x, y, r * 1.1); this._live(this._box(x, y, r + 0.6))
     this._pass('squeeze', { uP: [x, y, r, high], uAddA: one.slice(0, 4), uAddB: one.slice(4) }, b)
   }
+  /** How much of each paint lies inside a circle, by what the scale said last. */
+  inside(x, y, r) { const [a, b] = this.sums, { F } = this, s = Array(7).fill(0); if (!a || !b) return s; const one = 1 / this.fine ** 2; for (let j = 0, i = 0; j < F; j++) for (let k = 0; k < F; k++, i += 4) { const d = hypot((k + 0.5 - F / 2) * FIELD - x, (j + 0.5 - F / 2) * FIELD - y) - r, w = max(0, min(1, 0.5 - d / FIELD)); if (w && max(abs(k + 0.5 - F / 2), abs(j + 0.5 - F / 2)) < this.rim / FIELD) for (let n = 0; n < 7; n++) s[n] += w * one * (n < 4 ? a[i + n] : b[i + n - 4]) } return s }
+  /** Where the most of it lies: the middle of the circle of that size that holds most. */
+  heap(r) { let best = 0, at = [0, 0]; for (let y = -4; y <= 4; y += 0.5) for (let x = -4; x <= 4; x += 0.5) { const m = this.inside(x, y, r).reduce((p, q) => p + q, 0); if (m > best * 1.02) (best = m), (at = [x, y]) } return at }
+  /** Draws what lies in the circle to its middle, turning, and up into the cup; keep: how much of it is left after this moment. */
+  suck(x, y, r, inward, turn, keep) { this._pass('suck', { uC: [x, y, r], uG: [inward, turn, keep] }, this._box(x, y, r + 0.02)) }
   /** All of it grows less by the same share. */
   shrink(f) { const m = [f, f, f, f]; this._pass('give', { uMulA: m, uMulB: m }) }
   /** Takes so much of paint number k back again, wherever it has got to by now. */

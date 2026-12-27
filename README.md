@@ -13,7 +13,8 @@ Every round brings other tubes: quinacridones, cadmiums, phthalo, earths, and no
 ## How to play
 
 - **Hold a tube** to squeeze paint out where you want it. A tap gives a dab.
-- **Stir** with the left mouse button or a finger. **Scrape** with the right mouse button, or take the scraper: it leaves the glass bare, gathers paint, and pushes it over the edge when there is too much.
+- **Stir** with the left mouse button or a finger. **Scrape** with the right mouse button, or take the scraper: it leaves the glass bare, and pushes paint over the edge when there is too much. *Gather* brings everything together in one spot.
+- **Spray it** asks which paint: put the circle on the pile you want. Only what lies inside it goes into the airbrush.
 - **Space** flips the palette, **1 to 5** squeeze the tubes, **X** stirs, **S** changes to the scraper, **Z** takes back what you squeezed last, **M** turns the sound off.
 
 It says how far apart the two colors are in *steps*. One step is about the smallest difference an eye can see with both side by side (CIEDE2000).

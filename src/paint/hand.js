@@ -1,5 +1,5 @@
 // The hands: what squeezes paint out in ropes, and what leads the knife. They only know the glass.
-import { KNIFE, SCRAPER } from './glass.js'
+import { KNIFE } from './glass.js'
 const TAU = Math.PI * 2
 /** A rope of paint that lays itself round a place, outwards and then a second layer inwards. */
 export class Rope {
@@ -58,11 +58,11 @@ export class Knife {
   }
   get want() { return this.last || this.path.at(-1) || this.at }
   /** Sets it down at once, right here. */
-  put(p, tool = KNIFE) { if (tool !== this.tool) this.a += tool === SCRAPER ? PI / 2 : -PI / 2; Object.assign(this, { tool, at: [...p], path: [], last: null, mid: null, next: null, lifting: false, down: true, fresh: true, way: [0, 0] }) }
+  put(p, tool = KNIFE) { if (tool.name !== this.tool.name) this.a += tool.name === 'scraper' ? PI / 2 : -PI / 2; Object.assign(this, { tool, at: [...p], path: [], last: null, mid: null, next: null, lifting: false, down: true, fresh: true, way: [0, 0] }) }
   /** Lifts it, once it has arrived where it was led. */
   up() { if (!this.down) return; if (this.last) this.path.push([...this.last]); this.last = this.mid = null; this.lifting = true }
   /** Which way the handle points. */
-  get handle() { return this.tool === SCRAPER ? this.a - PI / 2 : this.a }
+  get handle() { return this.tool.name === 'scraper' ? this.a - PI / 2 : this.a }
   /** One moment. Says how far it went on the glass. */
   step(dt, fastest = 48) {
     const { glass } = this; if (!this.at) return 0
@@ -73,7 +73,7 @@ export class Knife {
       const p = this.path[0], d = hypot(p[0] - this.at[0], p[1] - this.at[1]); if (d < 1e-4) { this.path.shift(); continue }
       const s = min(d, go, 0.12), q = [(p[0] - this.at[0]) / d, (p[1] - this.at[1]) / d], to = [this.at[0] + q[0] * s, this.at[1] + q[1] * s], e = 1 - exp(-s * 0.8), was = this.a; this.way = [this.way[0] + (q[0] - this.way[0]) * e, this.way[1] + (q[1] - this.way[1]) * e]
       if (hypot(...this.way) > 0.3) { // the blade lies across the way, as far as a wrist can turn it: the handle stays towards the hand, down and to the right. Quick zigzags cancel out before they reach it
-        const mid = this.tool === SCRAPER ? -0.95 + PI / 2 : -0.95; let a = atan2(this.way[1], this.way[0]) + PI / 2; while (a > mid + PI / 2) a -= PI; while (a < mid - PI / 2) a += PI; const reach = this.tool === SCRAPER ? 1.25 : 0.8, d = max(mid - reach, min(mid + reach, a)) - this.a, m = min(s * turn, s * 0.45, abs(d) * (1 - exp(-s * 1.6))); this.a += sign(d) * m }
+        const mid = this.tool.name === 'scraper' ? -0.95 + PI / 2 : -0.95; let a = atan2(this.way[1], this.way[0]) + PI / 2; while (a > mid + PI / 2) a -= PI; while (a < mid - PI / 2) a += PI; const reach = this.tool.name === 'scraper' ? 1.25 : 0.8, d = max(mid - reach, min(mid + reach, a)) - this.a, m = min(s * turn, s * 0.45, abs(d) * (1 - exp(-s * 1.6))); this.a += sign(d) * m }
       if (this.down) glass.stroke(this.at, to, { a: this.a, turned: was, ...this.tool })
       this.at = to; went += s; go -= s; if (s >= d - 1e-6) this.path.shift()
     }

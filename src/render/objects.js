@@ -83,6 +83,8 @@ void main(){float b=blade(q),h=wood(q),d=min(b,h);vec2 sh=mat2(uAt.z,-uAt.w,uAt.
   else{float r=grip(q.x),t=clamp(q.y/r,-1.,1.);vec3 n=normalize(vec3(.05,t*.9,sqrt(max(1.-t*t*.8,.05))));vec2 w=vec2(q.x*.55,asin(t)*.42+3.);float g=fbm(w*vec2(1.,9.)+3.),ring=.5+.5*sin((g*3.2+w.y*7.)*6.);vec3 wd=mix(vec3(.235,.105,.050),vec3(.42,.215,.105),.55*g+.35*ring);wd*=1.-.25*smoothstep(.62,.80,noise(vec2(q.x*2.2,q.y*60.)));c=matt(n,wd,2.4,.05);
     for(int i=0;i<2;i++){float k=length(q-vec2(i==0?2.75:3.75,0.));if(k<.17){vec3 m=normalize(vec3((q-vec2(i==0?2.75:3.75,0.))*vec2(3.,3.),1.));c=mix(metal(m,vec3(.86,.66,.32),.06),c,smoothstep(.12,.16,k));c*=1.-.3*smoothstep(.10,.15,k)*smoothstep(.17,.15,k);}}}
   c*=.72+.28*smoothstep(.0,-.10,d);o=lay(c,a,s);}`
+// ---------------------------------------------------------------- the circle that shows what will be taken: a thin ring of light
+export const RING_F = `${COMMON}in vec2 q,x;out vec4 o;uniform float uPx,uRing,uStrong;void main(){float d=abs(length(q)-uRing),w=max(uPx*1.3,.028),l=smoothstep(w+uPx,w-uPx,d),s=smoothstep(w*3.6,w,d)*.42;o=vec4(vec3(1.)*l*uStrong,(l+(1.-l)*s)*uStrong);}`
 // ---------------------------------------------------------------- the airbrush: its tip at 0, a cup with paint on its back
 export const BRUSH_F = `${LIGHT}uniform vec4 uPaint;uniform vec2 uBend;uniform vec3 uFaceP,uFlopP;uniform float uSparkP;                                // paint: colour and how full the cup; bend: how far the lever is pressed, how the paint sways
 float rod(float s){return s<.55?mix(.07,.17,s/.55):s<.62?.215:s<1.35?mix(.25,.33,smoothstep(.62,1.35,s)):s<1.45?.30:s<5.2?.385:s<5.35?.34:s<8.6?mix(.40,.30,smoothstep(5.35,8.6,s)):s<9.0?.33:.33*sqrt(max(0.,1.-pow((s-9.)/.33,2.)));}

@@ -9,7 +9,7 @@ import { toRGB } from '../paint/light.js'
 
 const PLAIN = { matt: [0.5, 0.5, 0.5], face: [0, 0, 0], flop: [0, 0, 0], spark: 0 }
 export class Table {
-  static programs(gl) { const P = (v, f, n) => new Program(gl, v, f, n); return { ground: P(S.FULL, S.GROUND_F, 'ground'), table: P(S.FULL, S.TABLE_F, 'table'), tube: P(O.PLACE, O.TUBE_F, 'tube'), knife: P(O.PLACE, O.KNIFE_F, 'knife'), brush: P(O.PLACE, O.BRUSH_F, 'brush'), scraper: P(O.PLACE, O.SCRAPER_F, 'scraper') } }
+  static programs(gl) { const P = (v, f, n) => new Program(gl, v, f, n); return { ground: P(S.FULL, S.GROUND_F, 'ground'), table: P(S.FULL, S.TABLE_F, 'table'), tube: P(O.PLACE, O.TUBE_F, 'tube'), knife: P(O.PLACE, O.KNIFE_F, 'knife'), brush: P(O.PLACE, O.BRUSH_F, 'brush'), scraper: P(O.PLACE, O.SCRAPER_F, 'scraper'), ring: P(O.PLACE, O.RING_F, 'ring') } }
   constructor(gl, canvas, programs) {
     Object.assign(this, { gl, canvas, p: programs, t: 0, lean: [0, 0], view: [0, 0, 16, 16], glass: { x: 0, y: 0 }, flip: 0, back: null }); this.none = gl.createVertexArray()
     const eye = [0, 1, 2].flatMap((c) => RGB.map((v) => v[c])); this.eye = new Float32Array(eye); this.palette([])
@@ -31,6 +31,7 @@ export class Table {
   tube(i, at, { full = 1, press = 0, look = 0 } = {}) { this.thing('tube', { ...at, box: [-1.4, 8.6, -2.6, 2.6] }, { uLabel: this.label, uTube: [full, i, press, look], uColour: this.colours[i], uFaceT: this.face.subarray(i * 3, i * 3 + 3), uFlopT: this.flop.subarray(i * 3, i * 3 + 3), uSparkT: this.spark[i] || 0 }) }
   /** The knife, with what sticks to it. */
   knife(at, glass, { bend = [0, 0] } = {}) { const d = glass.lies - (at.a || 0); this.thing('knife', { ...at, box: [-2.8, 11.4, -2, 2] }, { ...this.paint, uFilmA: glass.film[0].t[0], uFilmB: glass.film[0].t[1], uLies: [Math.cos(d + (at.a || 0)), Math.sin(d + (at.a || 0)), glass.fine], uBend: bend }) }
+  ring(at, r, strong = 1) { this.thing('ring', { ...at, box: [-r - 0.3, r + 0.3, -r - 0.3, r + 0.3] }, { uRing: r, uStrong: strong }) }
   scraper(at, { bend = [0, 0] } = {}) { this.thing('scraper', { ...at, box: [-1.6, 9.2, -3.2, 3.2] }, { uBend: bend }) }
   brush(at, { paint = null, full = 1, press = 0, sway = 0 } = {}) { const c = paint || PLAIN; this.thing('brush', { ...at, box: [-1.4, 11, -2.6, 2.6] }, { uPaint: [...c.matt, paint ? full : 0], uBend: [press, sway], uFaceP: c.face, uFlopP: c.flop, uSparkP: c.spark }) }
   draw(glass, dt = 0, things = null) {

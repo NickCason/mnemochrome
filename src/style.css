@@ -11,6 +11,7 @@ html, body { height: 100%; overflow: hidden; background: #150e0a; color: #0c0c0c
 /* on a phone held upright: words above, tubes below, buttons at the very bottom */
 .tall #big { font-size: clamp(25px, 8.2vw, 46px); margin-bottom: 0.2em; }
 .tall #small { font-size: clamp(14px, 3.7vw, 19px); line-height: 1.32; max-width: none; }
+.tall[data-state='spray'] #small { width: max-content; max-width: calc(100vw - var(--x) - 12px); } /* on a tablet held upright the paper begins right below the first line */
 .tall #acts { flex-flow: row wrap; justify-content: center; gap: 8px; }
 .tall button { padding: 0.4em 0.95em 0.44em; }
 .tall #mix { position: fixed; left: var(--x); width: var(--w); top: var(--m); margin: 0; grid-template-columns: 1fr 1fr; gap: 14px; font-size: 14px; }

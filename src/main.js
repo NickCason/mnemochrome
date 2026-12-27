@@ -99,7 +99,7 @@ class App {
   go(state) { this.state = state; this.s = 0; document.body.dataset.state = state }
   travel(place) { this.place = place; this.trip = { from: { ...this.cam }, t: 0 }; this.put() }
   // ---------------------------------------------------------------- the title: it plays by itself until somebody takes over
-  title() { this.go('title'); this.form(); this.lay(['magenta', 'yellow', 'cerulean', 'white'], false); this.demo = 1; this.past(); this.say('Mnemochrome', WHAT, [[kept.n ? 'Go on' : 'Begin', this.round, 'main'], ...(kept.today?.[0] === day() || !kept.n ? [] : [['Today’s color', () => this.round(true)]]), ...(kept.n ? [['Ultra hard', () => this.round('ultra')]] : []), ...(kept.n > 1 ? [['Start over', this.over]] : [])]) }
+  title() { this.go('title'); this.form(); this.lay(['magenta', 'yellow', 'cerulean', 'white'], false); this.demo = 1; this.past(); this.say('Mnemochrome', torn() || WHAT, [[kept.n ? 'Go on' : 'Begin', this.round, 'main'], ...(kept.today?.[0] === day() || !kept.n ? [] : [['Today’s color', () => this.round(true)]]), ...(kept.n ? [['Ultra hard', () => this.round('ultra')]] : []), ...(kept.n > 1 ? [['Start over', this.over]] : [])]) }
   /** One's own numbers: lately, and before. */
   form() { const T = $('tally'), l = form(kept.seams), n = kept.seams.length, k = kept.seams.filter((b) => b[1] < 1).length; T.hidden = !l; if (l) T.innerHTML = `<p>${n} colors so far, ${k || 'none'} without a seam. Lately:</p>` + this.numbers(l, 'before ') }
   numbers(l, word) { return `<ul>${l.map((x) => `<li${x.best ? ' class="best"' : x.better || (word === 'before ' && x.usual !== null && x.now < x.usual * 0.97) ? ' class="better"' : ''}><b>${x.write(x.now)}</b> ${x.unit}${x.usual === null ? '' : `<small>${word}${x.write(x.usual)}</small>`}</li>`).join('')}</ul>` }
@@ -112,7 +112,7 @@ class App {
     const q = (s - 3.7) / 4.2; if (q > 0 && q < 1) { const e = ease(q), a = 2.6 - e * 8.2, r = 2.75 * (1 - 0.7 * e), p = [r * cos(a), r * 0.95 * sin(a)]; if (!knife.down) knife.put(p); else knife.want = p } else if (q >= 1) { knife.up(); this.demo = 0 }
   }
   // ---------------------------------------------------------------- a round
-  round(which = false) { this.table.room?.keep([...'pq'].map((p) => p + '_').concat(['b_soft', 'b_sun', 'leaves']), ['soft', 'sun', 'leaves']); this.things.keep(null); this.daily = which === true; this.ultra = which === 'ultra'; $('past').hidden = $('tally').hidden = true; this.demo = 0; this.knife.up(); this.go('clear'); this.wiped = this.glass.all.some((x) => x > 0) ? 0 : 1; if (!this.wiped) this.rub(); this.say('', ''); this.travel('palette'); this.brush.on = 0; this.looks = 0 }
+  round(which = false) { if (this.late?.has('palette', 'day')) { this.furnish(this.late); this.late = null } this.table.room?.keep([...'pq'].map((p) => p + '_').concat(['b_soft', 'b_sun', 'leaves']), ['soft', 'sun', 'leaves']); this.things.keep(null); this.daily = which === true; this.ultra = which === 'ultra'; $('past').hidden = $('tally').hidden = true; this.demo = 0; this.knife.up(); this.go('clear'); this.wiped = this.glass.all.some((x) => x > 0) ? 0 : 1; if (!this.wiped) this.rub(); this.say('', ''); this.travel('palette'); this.brush.on = 0; this.looks = 0 }
   start() {
     const c = (this.now = this.daily ? today() : this.ultra ? ultra(kept.u || 0, kept.salt) : next(kept.n, kept.salt)), l = []; this.pair = c.lights || ['day', 'day']; this.spent = this.clock = 0; this.shine(this.pair[0], true); if (this.table.room) for (const x of new Set(this.pair)) { this.table.room.has('palette', x, true); this.table.room.has('board', x) } c.fresh.forEach((_, i) => kept.n && this.sound.welcome(0.9 + i * 0.28)); this.target = c.parts; this.mine = null; this.tint(); this.glass.clear(); this.lay(c.tubes, true, c.fresh); this.turn(1); this.first = !this.daily && !this.ultra && kept.n === 0; this.go('look')
     if (this.daily) l.push('The same one for everybody today.'); else if (this.first) l.push('Take your time. You can flip back to it whenever you like, but you will never see it next to your own.'); else if (c.lights) l.push(`You see it ${LIGHTS[c.lights[0]].said}, and you will mix it ${LIGHTS[c.lights[1]].said}.`); else if (c.first) l.push('From now on your whole box is on the table, for every color.'); else if (c.fresh.length) l.push(`New in your box: ${names(c.fresh)}.`)
@@ -206,7 +206,7 @@ class App {
   /** What the colors look like in the light that is on: the one on the back of the palette, those on the board, the one in the cup. */
   tint() { const { see } = this.table; if (this.target) this.table.back = look(this.target, see); if (this.mine) { this.card.here = look(this.target, see); this.card.yours = look(this.mine, see) } }
   /** The room is there: the table is walnut now, and it grows light. */
-  furnish(room) { this.table.room = room; this.table.wood = 0.045; document.body.classList.add('room'); this.dawn = 0; this.shone = ''; room.has('palette', 'day', true); setTimeout(() => room.has('board', 'day'), 1500) }
+  furnish(room) { this.table.room = room; this.table.wood = 0.045; document.body.classList.remove('plain'); document.body.classList.add('room'); this.dawn = 0; this.shone = ''; room.has('palette', 'day', true); setTimeout(() => room.has('board', 'day'), 1500) }
   // ---------------------------------------------------------------- hands
   hands() {
     const { knife } = this
@@ -312,22 +312,34 @@ async function newest() {
   const w = navigator.serviceWorker; if (!w?.controller) return; let came = false; const change = new Promise((y) => w.addEventListener('controllerchange', () => y((came = true)), { once: true }))
   try { await Promise.race([rest(1600), w.getRegistration().then((r) => r?.update().then(() => (r.installing || r.waiting ? Promise.race([change, rest(7000)]) : null)))]) } catch {} if (!came || sessionStorage.getItem('mnemochrome.new')) return; try { sessionStorage.setItem('mnemochrome.new', 1) } catch {} location.reload(); await new Promise(() => {})
 }
-/** The graphics card. A tablet does not always hand it out at once, for instance right after a page that used it has ended. So it is asked again a few times, each time with a canvas of its own. */
+let back = -1e9 // when somebody last came back to the page
+document.addEventListener('visibilitychange', () => document.hidden || (back = Date.now())); const looked = () => document.hidden && new Promise((y) => { const f = () => document.hidden || (document.removeEventListener('visibilitychange', f), y()); document.addEventListener('visibilitychange', f) })
+/** The graphics card. A tablet does not always hand it out at once, for instance right after a page that used it has ended, and hardly to a page nobody is looking at. So it is asked again a few times, each time with a canvas of its own. */
 async function graphics() {
-  for (let k = 0; k < 9; k++) { let gl = null; try { gl = context(canvas) } catch {} if (gl && !gl.isContextLost()) return gl; if (k === 1) $('small').textContent = 'Waiting for the graphics.'; await rest(200 + k * 350); const c = canvas.cloneNode(false); canvas.replaceWith(c); canvas = c } return null
+  for (let k = 0; k < 9; k++) { await looked(); let gl = null; try { gl = context(canvas) } catch {} if (gl && !gl.isContextLost()) return gl; if (k === 1) $('small').textContent = 'Waiting for the graphics.'; await rest(200 + k * 350); const c = canvas.cloneNode(false); canvas.replaceWith(c); canvas = c } return null
 }
-/** The browser has taken the graphics away. Once more from the beginning, with less. */
-function again() { note({ level: min(2, lean.level + 1), at: Date.now(), boot: 0 }); setTimeout(() => location.reload(), 900) }
+/** The browser has taken the graphics away. Once more from the beginning. With less, if it happened in the middle of the game; just as before, if the page lay in the background or has only just come back from there, because that is where tablets take it from everybody. The plain table only when it keeps happening soon after the start. */
+function again() {
+  const away = document.hidden || Date.now() - back < 8000; note(away ? { boot: 0 } : { level: max(lean.level, min(performance.now() < 180e3 ? 2 : 1, lean.level + 1)), at: Date.now(), boot: 0 })
+  try { if (window.app && !['title', 'clear', 'seam', 'things'].includes(app.state)) sessionStorage.setItem('mnemochrome.torn', 1) } catch {} setTimeout(() => location.reload(), 900)
+}
+/** A color was being mixed when that happened: whoever comes back to the title reads why. */
+const torn = () => { try { const t = sessionStorage.getItem('mnemochrome.torn'); sessionStorage.removeItem('mnemochrome.torn'); return t && 'The browser took the graphics away for a moment. This color starts over.' } catch { return '' } }
+/** No graphics to be had. An installed game has no button for loading a page again, so here is one; and whoever goes away to close something and comes back finds it trying again by itself. */
+function refused() {
+  const nr = /OS (\d+[_.]\d+)/.exec(navigator.userAgent)?.[1] || /(?:Version|Firefox|Chrome)\/([\d.]+)/.exec(navigator.userAgent)?.[1] || 'unknown', b = Object.assign(document.createElement('button'), { className: 'main', textContent: 'Try again', onclick: () => location.reload() })
+  note({ boot: 0 }); $('small').textContent = `Your browser can’t reach the graphics right now. Closing other tabs and apps usually helps. (WebGL 2, ${innerWidth} by ${innerHeight}, ${nr})`; $('acts').replaceChildren(b); document.addEventListener('visibilitychange', () => document.hidden || location.reload())
+}
 async function start() {
   // the words come first: on a slow machine the table takes a few seconds
   document.body.classList.add('room'); const first = Object.assign(Object.create(App.prototype), { scale: 1, tubes: [], place: 'palette' }); first.layout(); $('big').textContent = 'Mnemochrome'; $('small').textContent = WHAT; $('words').className = ''; const wait = setTimeout(() => ($('acts').textContent = 'Unpacking the tubes.'), 900)
   await Promise.race([document.fonts.load('640 40px Archivo'), new Promise((r) => setTimeout(r, 1500))]); await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)))
   await newest(); if (lean.level) first.layout(); note({ boot: Date.now() }); for (const [on, k] of [[window, 'pagehide'], [document, 'visibilitychange']]) on.addEventListener(k, () => (k === 'pagehide' || document.hidden) && note({ boot: 0 })); const gl = await graphics()                 // whoever puts it away has not seen it fall
-  if (!gl) { clearTimeout(wait); note({ boot: 0 }); $('acts').textContent = ''; return void ($('small').textContent = `Your browser can’t reach the graphics right now. Closing other tabs and apps usually helps; then open this again. (WebGL 2, ${innerWidth} by ${innerHeight}, ${/OS (\d+[_.]\d+)/.exec(navigator.userAgent)?.[1] || /Version\/([\d.]+)/.exec(navigator.userAgent)?.[1] || 'unknown'})`) }
+  if (!gl) { clearTimeout(wait); return refused() }
   $('small').textContent = WHAT; canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (window.app) window.app.frame = () => {}; again() })
   const P = { glass: Glass.programs(gl), table: Table.programs(gl), card: Card.programs(gl) }
   try { await Promise.all([compiled(Object.values(P).flatMap((x) => Object.values(x))), ...['620 90px Archivo', '400 34px Archivo'].map((f) => document.fonts.load(f))]) } catch (e) { if (gl.isContextLost()) return; throw e }
-  const points = (innerWidth * min(devicePixelRatio || 1, 2)) / 24, room = new Room(gl, lean.level || points < 44 ? '-s' : touch ? '-m' : ''), there = lean.level < 2 && (await Promise.race([room.wait('palette', 'day'), rest(9000)]).catch(() => false)); if (gl.isContextLost()) return
-  clearTimeout(wait); $('acts').textContent = ''; const app = (window.app = new App(gl, P)); setTimeout(() => note({ boot: 0 }), 20000); if (there) app.furnish(room); else { document.body.classList.remove('room'); document.body.classList.add('plain') } let last = performance.now(); const loop = (t) => { requestAnimationFrame(loop); const dt = min(0.05, (t - last) / 1000); app.passed = min(1, (t - last) / 1000); last = t; if (dt > 0) app.frame(dt) }; requestAnimationFrame(loop)
+  const points = (innerWidth * min(devicePixelRatio || 1, 2)) / 24, room = new Room(gl, lean.level || points < 44 ? '-s' : touch ? '-m' : ''), there = lean.level < 2 && (await room.wait('palette', 'day', 9000)); if (gl.isContextLost()) return
+  clearTimeout(wait); $('acts').textContent = ''; const app = (window.app = new App(gl, P)); setTimeout(() => note({ boot: 0 }), 20000); if (there) app.furnish(room); else { document.body.classList.remove('room'); document.body.classList.add('plain'); if (lean.level < 2) app.late = room } /* on a slow line it grows light with one of the next colors */ let last = performance.now(); const loop = (t) => { requestAnimationFrame(loop); const dt = min(0.05, (t - last) / 1000); app.passed = min(1, (t - last) / 1000); last = t; if (dt > 0) app.frame(dt) }; requestAnimationFrame(loop)
 }
 start()

@@ -1,8 +1,8 @@
-// Plays one whole round with real gestures, from the title to the seam. node tools/play.mjs [chromium|firefox] [width height] [number of the round]; pictures go to shots/ if that is there
+// Plays one whole round with real gestures, from the title to the seam. (In Firefox without a finger: with one, Playwright sends clicks that are no pointer events.) node tools/play.mjs [chromium|firefox] [width height] [number of the round]; pictures go to shots/ if that is there
 import fs from 'node:fs'
 import { browser, watchdog, quiet } from './browser.mjs'
-const [name = 'chromium', w = 1500, h = 860, round = 0] = process.argv.slice(2), dog = watchdog(120), b = await browser(name), phone = +w < +h, p = await (await b.newContext({ viewport: { width: +w, height: +h }, hasTouch: phone, isMobile: phone && name === 'chromium' })).newPage(); quiet(p)
-await p.addInitScript((n) => { if (!localStorage['mnemochrome.2']) localStorage['mnemochrome.2'] = JSON.stringify({ n: +n, salt: 4242, seams: [], way: 1 }) }, round); await p.goto(process.env.URL || 'http://127.0.0.1:5341/'); await p.waitForFunction('window.app')
+const [name = 'chromium', w = 1500, h = 860, round = 0] = process.argv.slice(2), dog = watchdog(+(process.env.WAIT || 120)), b = await browser(name), phone = +w < +h, p = await (await b.newContext({ viewport: { width: +w, height: +h }, hasTouch: phone && name !== 'firefox', isMobile: phone && name === 'chromium' })).newPage(); quiet(p)
+await p.addInitScript((n) => { if (!localStorage['mnemochrome.2']) localStorage['mnemochrome.2'] = JSON.stringify({ n: +n, salt: 4242, seams: [], way: 1 }) }, round); p.setDefaultTimeout(+(process.env.WAIT || 60) * 500); await p.goto(process.env.URL || 'http://127.0.0.1:5341/'); await p.waitForFunction('window.app')
 let i = 0; const shot = async () => fs.existsSync('shots') && p.screenshot({ path: `shots/play-${i++}.png` }), wait = (ms) => p.waitForTimeout(ms), press = (t) => p.getByRole('button', { name: t, exact: true }).click(), is = (s) => p.waitForFunction((s) => app.state === s, s)
 const at = ([x, y]) => p.evaluate(([x, y]) => { const W = (app.cam.z * app.w) / app.h; return [((x - app.cam.x) / W + 0.5) * app.w, (0.5 - (y - app.cam.y) / app.cam.z) * app.h] }, [x, y]), move = async (q) => p.mouse.move(...(await at(q)))
 /** Along a line of places, so many centimeters a second. */

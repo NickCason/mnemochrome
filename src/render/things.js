@@ -4,7 +4,6 @@ import * as S from './shaders.js'
 export const THINGS = { car: { name: 'Toy car', on: 'On a toy car.', at: [0.665, 0.45], near: 1.5 }, guitar: { name: 'Guitar', on: 'On a guitar.', at: [0.6, 0.45], near: 1.45 }, mug: { name: 'Mug', on: 'On a mug.', at: [0.635, 0.47], near: 1.8 }, wall: { name: 'Wall', on: 'On a wall.', at: [0.52, 0.5], near: 1.75 } }
 const TO = {car: {day: [-0.752, 0.533], lamp: [0.719, 0.433], tube: [0.01, 0.016], candle: [0.902, 0.518]}, mug: {day: [-0.876, 0.528], lamp: [0.711, 0.444], tube: [0.006, 0.022], candle: [1.02, 0.008]}, guitar: {day: [-0.847, 0.641], lamp: [0.75, 0.587], tube: [0.011, 0.326], candle: [0.594, 0.99]}, wall: {day: [-1.56, -0.92], lamp: [1.596, -0.514], tube: [0.159, -0.794], candle: [-0.697, -4.065]}} // where the light of each picture comes from, for paints that hold flakes
 const MORE = { mug: { candle: 2.1, lamp: 1.35 }, car: { candle: 1.35, lamp: 1.2 }, guitar: { day: 1.1 } } // some of them stand a little dark
-const gl_ = (gl, t) => gl.deleteTexture(t.t)
 const NONE = { matt: [0.5, 0.5, 0.5], face: [0, 0, 0], mid: [0, 0, 0], flop: [0, 0, 0], spark: [0, 0, 0] }
 const THING_F = `${S.COMMON}uniform sampler2D uB0,uW0,uB1,uW1,uTurn;uniform vec4 uRect;uniform vec3 uL0,uL1,uMatt[2],uFaceT[2],uMidT[2],uFlopT[2],uSparkT[2];uniform vec3 uShow;uniform vec2 uWin;in vec2 vUv,x;out vec4 o;                      // rect: where the picture lies in the window; show: where the line stands, how bright it is, how dark it grows towards the words
 vec3 un(vec3 t){return 1.25*t*t*t;}
@@ -24,7 +23,7 @@ export class Things {
   keep(name) { for (const [n, e] of this.all) if (e.t && !(name && n.startsWith(name + '_'))) { this.gl.deleteTexture(e.t.t); this.all.delete(n) } }
   /** One of the pictures: sent for when it is first asked for. */
   get(name, room) {
-    let e = this.all.get(name); if (!e) { e = { t: null }; this.all.set(name, e); const small = room.size === '-s' ? '-s' : ''; fetch(`${import.meta.env?.BASE_URL || '/'}things/${name}${small}.avif?1`).then((r) => (r.ok ? r.blob() : Promise.reject(r.status))).then((b) => room.open(b)).then((t) => (this.all.get(name) === e ? (e.t = t) : gl_(this.gl, t)), () => (e.bad = true)) } return e.t
+    let e = this.all.get(name); if (!e) this.all.set(name, (e = { t: null })); return e.t || room.send(e, `${import.meta.env?.BASE_URL || '/'}things/${name}${room.size === '-s' ? '-s' : ''}.avif?1`, () => this.all.get(name) === e)
   }
   has(thing, light, room) { return [`${thing}_${light}_black`, `${thing}_${light}_white`, `${thing}_turn`].map((n) => !!this.get(n, room)).every(Boolean) }
   /** How the picture lies in the window: it fills a wide one; on a phone it is a band, as wide as the thing. top: where that begins. */

@@ -77,7 +77,7 @@ void main(){vec2 p=x-uGlass.xy,l=uTo;float s=leaves(x),up=step(.002,uFlip.y);vec
   float cover=smoothstep(uPx,-uPx,d*h.z);
   if(up>.5){c*=mix(1.,shadow(p,box(p,uGlass.zw,.35)),smoothstep(.0,.22,uFlip.y));vec2 y=g*vec2(uFlip.x<0.?-1.:1.,1.)+uGlass.xy;vec3 k=(one(uQ0,uSr,y)*uS[0].rgb+one(uQ1,uSr,y)*uS[1].rgb)*(1.-.30*uFlip.y);k+=uLamp*.50*smoothstep(.06,.12,-d)*smoothstep(.46,.40,-d)*uFlip.y*window(normalize(vec3(g*.10+vec2(uFlip.y*1.4-.5,.2),1.)),.3);c=mix(c,k,cover);
     vec3 q=side(p);if(q.z>0.){float t=q.x,a=fbm(vec2(q.y*.55+uFlip.x*1.3,t*.8)),far=smoothstep(5.2,4.2,abs(q.y));vec3 e=mix(vec3(.040,.125,.108),vec3(.21,.44,.385),smoothstep(.28,.62,a)*(.5+.5*far))*(1.-.35*smoothstep(.15,.75,t));e+=vec3(.42,.70,.63)*(smoothstep(.09,.0,t)*.9+smoothstep(.93,1.,t)*.30+.30*exp(-pow((t-.30-.06*uFlip.x)*9.,2.))*far)+vec3(.8,.95,.9)*window(normalize(vec3((t-.5)*.5-.35+uFlip.x*.3,q.y*.05+.30,1.)),.10)*.5;c=mix(c,uLamp*e*(.55+.45*uFlip.y),q.z*(1.-cover));cover=max(cover,q.z);}}
-  c+=uLamp*vec3(1.,.72,.40)*uGlow.z*(exp(-dot(x-uGlow.xy,x-uGlow.xy)*.42)*1.4+exp(-dot(x-uGlow.xy,x-uGlow.xy)*.030)*.10);
+  if(uGlow.z>0.){float q=dot(x-uGlow.xy,x-uGlow.xy);c+=uLamp*vec3(1.,.72,.40)*uGlow.z*(exp(-min(q*.42,40.))*1.4+exp(-min(q*.030,40.))*.10);}
   c/=max(uLamp*fall(x),vec3(.02));
   if(uFlip.x>0.){float in_=smoothstep(uPx,-uPx,box(g,uGlass.zw-.48,.14)*h.z);c=mix(c,vec3(.520,.520,.514)*(1.+.016*(noise(g*60.)-.5)+.012*(fbm(g*2.)-.5))*(1.03+.018*dot(p,l))*(1.-.30*abs(uFlip.y)),in_);}
   o=vec4(c,cover);}`

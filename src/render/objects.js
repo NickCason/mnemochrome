@@ -72,6 +72,17 @@ void main(){
   }
   c*=.70+.30*smoothstep(.0,-.10,d);o=lay(c,a,s);
 }`
+// ---------------------------------------------------------------- the scraper: the middle of its straight edge at 0, the handle beyond
+export const SCRAPER_F = `${LIGHT}uniform vec2 uBend;
+float blade(vec2 p){float w=mix(1.90,.40,smoothstep(.10,2.40,p.x));return max(abs(p.y)-w,max(-p.x-.10,p.x-2.5))*.9;}
+float grip(float s){return .50+.10*sin(clamp((s-2.2)/5.6,0.,1.)*3.14159)+.07*smoothstep(5.6,7.6,s)-.05*smoothstep(3.2,2.3,s);}
+float wood(vec2 p){float w=grip(p.x),e=max(0.,p.x-7.3);return max(abs(p.y)-w*sqrt(max(0.,1.-e*e/.36)),max(2.2-p.x,p.x-7.9));}
+void main(){float b=blade(q),h=wood(q),d=min(b,h);vec2 sh=mat2(uAt.z,-uAt.w,uAt.w,uAt.z)*vec2(.62,-.66);float lift=uLift*.5+.08+.60*smoothstep(1.,3.,q.x),s;{vec2 k=q-sh*lift;s=shade(min(blade(k),wood(k)),.10+lift*.42);}
+  float a=smoothstep(uPx,-uPx,d);if(a<.002){o=vec4(0.,0.,0.,s);return;}vec3 c;
+  if(h>0.){vec3 n=normalize(vec3(.10-.12*uBend.x-.13*q.x,.10*q.y+.16,1.));float br=noise(vec2(q.x*3.,q.y*80.))-.5;n=normalize(n+vec3(0.,br*.014,0.));c=metal(n,vec3(.80,.81,.82),.05);c*=1.-.28*smoothstep(-.05,.0,d);c+=.55*smoothstep(-.02,.03,-q.x-.02);c*=1.-.35*smoothstep(.22,.0,h);}
+  else{float r=grip(q.x),t=clamp(q.y/r,-1.,1.);vec3 n=normalize(vec3(.05,t*.9,sqrt(max(1.-t*t*.8,.05))));vec2 w=vec2(q.x*.55,asin(t)*.42+3.);float g=fbm(w*vec2(1.,9.)+3.),ring=.5+.5*sin((g*3.2+w.y*7.)*6.);vec3 wd=mix(vec3(.235,.105,.050),vec3(.42,.215,.105),.55*g+.35*ring);wd*=1.-.25*smoothstep(.62,.80,noise(vec2(q.x*2.2,q.y*60.)));c=matt(n,wd,2.4,.05);
+    for(int i=0;i<2;i++){float k=length(q-vec2(i==0?2.75:3.75,0.));if(k<.17){vec3 m=normalize(vec3((q-vec2(i==0?2.75:3.75,0.))*vec2(3.,3.),1.));c=mix(metal(m,vec3(.86,.66,.32),.06),c,smoothstep(.12,.16,k));c*=1.-.3*smoothstep(.10,.15,k)*smoothstep(.17,.15,k);}}}
+  c*=.72+.28*smoothstep(.0,-.10,d);o=lay(c,a,s);}`
 // ---------------------------------------------------------------- the airbrush: its tip at 0, a cup with paint on its back
 export const BRUSH_F = `${LIGHT}uniform vec4 uPaint;uniform vec2 uBend;uniform vec3 uFaceP,uFlopP;uniform float uSparkP;                                // paint: colour and how full the cup; bend: how far the lever is pressed, how the paint sways
 float rod(float s){return s<.55?mix(.07,.17,s/.55):s<.62?.215:s<1.35?mix(.25,.33,smoothstep(.62,1.35,s)):s<1.45?.30:s<5.2?.385:s<5.35?.34:s<8.6?mix(.40,.30,smoothstep(5.35,8.6,s)):s<9.0?.33:.33*sqrt(max(0.,1.-pow((s-9.)/.33,2.)));}

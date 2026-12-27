@@ -12,8 +12,8 @@ void main(){vec2 p=(vUv-.5)*uRoom,d=uTo-uFrom.xy;float k=clamp(dot(p-uFrom.xy,d)
   float n=hash(floor(vUv*vec2(textureSize(uS,0)))+uSeed),big=step(.9992,hash(floor(vUv*vec2(textureSize(uS,0))/2.)+uSeed*1.7))*exp(-r*r*.55);o=vec4(texture(uS,vUv).x+uFrom.w*g*(.55+.9*n)+big*uFrom.w*2.5,0.,0.,1.);}`
 
 export const CARD_F = `${COMMON}
-uniform vec4 uAt;in vec2 q,x;out vec4 o;uniform float uPx;
-uniform sampler2D uMist;uniform vec3 uHere,uYours,uHereF,uHereB,uYoursF,uYoursB;uniform vec2 uGlit;uniform vec4 uCard;uniform vec2 uRoom;       // card: across, along, border, how wet the paint is
+uniform vec4 uAt;in vec2 q,x;out vec4 o;
+uniform sampler2D uMist;uniform vec3 uHere,uYours,uHereF,uHereM,uHereB,uHereG,uYoursF,uYoursM,uYoursB,uYoursG;uniform vec4 uCard;uniform vec2 uRoom;       // card: across, along, border, how wet the paint is
 uniform vec4 uCover;                                                                          // cover: is it there, how far it is pulled off, where along the seam the hand is, how it flies away
 uniform float uFlat;
 vec2 turn(vec2 n){return mat2(uAt.z,uAt.w,-uAt.w,uAt.z)*n;}
@@ -24,7 +24,7 @@ vec4 card(vec2 p){
   vec2 h=uCard.xy*.5;vec3 paper=vec3(.80,.80,.79)*(1.+.02*grain(p*1.3));float inside=smoothstep(uPx,-uPx,box(p,h-uCard.z,.02)),left=step(p.x,0.);
   vec3 prime=vec3(.66,.66,.655)*(1.+.03*grain(p)),c=mix(mix(paper,prime,inside),uHere*(1.+.010*grain(p)),left);
   float m=mist(p).x*(1.-left);c=mix(c,uYours*(1.+.010*grain(p)),m);
-  if(uGlit.x+uGlit.y>0.){vec3 n=normalize(vec3((turn(p)-vec2(-1.6,1.2))*.036,1.));if(left>.5&&uGlit.x>0.)c+=flakes(uHereF,uHereB,uGlit.x,n,p);else if(left<.5&&uGlit.y>0.)c+=m*flakes(uYoursF,uYoursB,uGlit.y,n,p);}
+  float fl=left>.5?uHereF.g+uHereB.g:m*(uYoursF.g+uYoursB.g);if(fl>.001){vec3 n=normalize(vec3((turn(p)-vec2(-1.6,1.2))*.045,1.));if(left>.5)c+=flakes(Gleam(uHereF,uHereM,uHereB,uHereG),n,p,0.);else c+=m*flakes(Gleam(uYoursF,uYoursM,uYoursB,uYoursG),n,p,0.);}
   // the edge of the tape: where mist has crept against it stands the finest line, and that is gone once it is dry
   return vec4(c,m*uCard.w);}
 /** Paper and tape over the first half: q in the card's directions; r: which colour, a: is it there. */
@@ -73,7 +73,7 @@ export class Card {
     return (this.filled = Math.max(1e-6, n / 576))
   }
   draw(table, { x, y, a = 0 }, flat = 0) {
-    table.p.card = this.p.card; const G = { matt: [0.5, 0.5, 0.5], face: [0, 0, 0], flop: [0, 0, 0], spark: 0 }, h = this.here || G, o = this.yours || G
-    table.thing('card', { x, y, a, box: [-CARD.a / 2 - 2.4, CARD.a / 2 + 1.6, -CARD.b / 2 - 2.2, CARD.b / 2 + 2.2] }, { uMist: this.m[0], uHere: h.matt, uYours: o.matt, uHereF: h.face, uHereB: h.flop, uYoursF: o.face, uYoursB: o.flop, uGlit: [h.spark, o.spark], uCard: [CARD.a, CARD.b, CARD.edge, this.wet], uRoom: ROOM, uCover: [this.cover, this.off, 0, 0], uFlat: flat })
+    table.p.card = this.p.card; const G = { matt: [0.5, 0.5, 0.5], face: [0, 0, 0], mid: [0, 0, 0], flop: [0, 0, 0], spark: [0, 0, 0] }, h = this.here || G, o = this.yours || G
+    table.thing('card', { x, y, a, box: [-CARD.a / 2 - 2.4, CARD.a / 2 + 1.6, -CARD.b / 2 - 2.2, CARD.b / 2 + 2.2] }, { uMist: this.m[0], uHere: h.matt, uYours: o.matt, uHereF: h.face, uHereM: h.mid, uHereB: h.flop, uHereG: h.spark, uYoursF: o.face, uYoursM: o.mid, uYoursB: o.flop, uYoursG: o.spark, uCard: [CARD.a, CARD.b, CARD.edge, this.wet], uRoom: ROOM, uCover: [this.cover, this.off, 0, 0], uFlat: flat })
   }
 }

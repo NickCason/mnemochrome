@@ -4,19 +4,21 @@ import { Glass, KNIFE, SCRAPER, BROOM } from './paint/glass.js'
 import { Table } from './render/table.js'
 import { Card, CARD } from './render/card.js'
 import { Knife, Tube } from './paint/hand.js'
-import { look, PIGMENTS } from './paint/pigments.js'
+import { look, seen, PIGMENTS } from './paint/pigments.js'
 import { hex, LIGHTS, between, sheet, nextTo } from './paint/light.js'
-import { next, apart, apartIn, today, day } from './game/colours.js'
+import { FIRST, next, until, apart, apartIn, today, day } from './game/colours.js'
 import { verdict, recipe, lit } from './game/words.js'
 import { Sound } from './sound.js'
 
 const $ = (id) => document.getElementById(id), canvas = $('gl'), { min, max, hypot, sin, cos, exp, abs, PI } = Math, ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t))
 const BOARD = 46, SIZE = 0.82, still = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches // where the board lies on the table, seen from the palette; how large the tubes are
 const HELD = touch ? 'Tap where you want a drop, hold for more. Tap beside the glass to put it back.' : 'Click where you want a drop, hold for more. Click beside the glass to put it back.'
+const GLEAMS = { pearl: 'This one is pearl: it changes with the light.', metal: 'This one is metallic: it changes with the light.', glitter: 'This one glitters.', shift: 'This one turns from violet to green.' }
 const STRONG = (key) => PIGMENTS[key].cover < 0.25 && !PIGMENTS[key].flake // of these a little goes a long way, so they come more slowly and in smaller drops
 const KEEP = 'mnemochrome.2', kept = (() => { try { return JSON.parse(localStorage.getItem(KEEP)) || {} } catch { return {} } })(), keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(kept)) } catch {} }
 kept.n ??= 0; kept.salt ??= Math.floor(Math.random() * 1e6); kept.seams ??= []
-const shade = (parts) => { const l = look(parts); return hex(l.matt.map((v, i) => v + l.flop[i] * 0.8)) } // a color as a screen can show it on its own, without the light moving over it
+if (!kept.gleams) { if (kept.n >= FIRST.length) kept.n = until(kept.n, 'pearl'); kept.gleams = 1; keep() } // whoever has played before the new paints came gets to see them right away
+const shade = (parts) => { const l = look(parts); return hex(seen(l)[1]) } // a color as a screen can show it on its own, without the light moving over it
 
 class App {
   constructor(gl, P) {
@@ -72,7 +74,7 @@ class App {
   }
   // ---------------------------------------------------------------- a round
   round(daily = false) { this.daily = daily === true; $('past').hidden = true; this.shine('day', true); this.demo = 0; this.knife.up(); this.go('clear'); this.wiped = this.glass.all.some((x) => x > 0) ? 0 : 1; this.say('', ''); this.travel('palette'); this.brush.on = 0; this.looks = 0 }
-  start() { const c = (this.now = this.daily ? today() : next(kept.n, kept.salt)); this.target = c.parts; this.table.back = look(c.parts); this.glass.clear(); this.lay(c.tubes); this.turn(1); this.first = kept.n === 0; this.go('look'); this.say(this.daily ? 'Today’s color.' : 'Remember this color.', this.daily ? 'The same one for everybody today.' : this.first ? 'Take your time. You can flip back to it whenever you like, but you will never see it next to your own.' : '', [['Flip it over', this.mix, 'main']]) }
+  start() { const c = (this.now = this.daily ? today() : next(kept.n, kept.salt)); this.target = c.parts; this.table.back = look(c.parts); this.glass.clear(); this.lay(c.tubes); this.turn(1); this.first = kept.n === 0; this.go('look'); this.say(this.daily ? 'Today’s color.' : 'Remember this color.', [this.daily ? 'The same one for everybody today.' : this.first ? 'Take your time. You can flip back to it whenever you like, but you will never see it next to your own.' : '', GLEAMS[c.kind] ? GLEAMS[c.kind] + (touch ? ' Move a finger over it.' : ' Move the mouse over it.') : ''].filter(Boolean).join(' '), [['Flip it over', this.mix, 'main']]) }
   turn(to) { this.turning = { from: this.flip, to, t: 0 }; this.sound.whoosh(0.85) }
   mix(there = false) {
     if (there !== true) this.turn(0); this.go('mix'); this.ring.on = 0; const how = touch ? 'Tap a tube to take it. Stir with your finger.' : 'Click a tube to take it. Stir with the left button, scrape with the right.'
@@ -123,7 +125,7 @@ class App {
   }
   again() { if (!this.daily) kept.n = max(0, kept.n - 1); keep(); this.round(this.daily) }
   recipes() {
-    const M = $('mix'), of = (k) => shade({ [k]: 1 }), bar = (name, parts) => `<div><span class="of">${name}</span><div class="bar">${recipe(parts).map((r) => `<i style="flex:${r.share.toFixed(4)};background:${of(r.key)}" title="${r.name}"></i>`).join('')}</div></div>`
+    const M = $('mix'), of = (k) => (PIGMENTS[k].flake ? `linear-gradient(115deg, ${seen(look({ [k]: 1 })).map((c) => hex(c)).join(', ')})` : shade({ [k]: 1 })), bar = (name, parts) => `<div><span class="of">${name}</span><div class="bar">${recipe(parts).map((r) => `<i style="flex:${r.share.toFixed(4)};background:${of(r.key)}" title="${r.name}"></i>`).join('')}</div></div>`
     $('lights').hidden = false; this.shine('day', true); M.innerHTML = bar('What it was mixed from', this.target) + bar('Yours', this.mine); M.hidden = false
   }
   /** Switches the light over the finished board. What the two colors look like in it is worked out anew from all their bands, so a match can hold there or come apart. */

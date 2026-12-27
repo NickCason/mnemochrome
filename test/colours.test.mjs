@@ -1,11 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { FIRST, colour, today, next, judge, day } from '../src/game/colours.js'
+import { FIRST, colour, today, next, until, judge, day } from '../src/game/colours.js'
 import { mix, look, seen, PIGMENTS } from '../src/paint/pigments.js'
 import { toRGB, toLab, shown, steps } from '../src/paint/light.js'
 
 test('every colour can be made from the tubes on the table, a screen can show it, and it is none of the tubes', () => {
-  const all = [...FIRST, ...Array.from({ length: 300 }, (_, i) => colour(i + 1)), ...Array.from({ length: 60 }, (_, i) => colour(i + 1, 4, 'quiet')), ...Array.from({ length: 80 }, (_, i) => colour(i + 1, 5, 'gleam'))]
+  const all = [...FIRST, ...Array.from({ length: 300 }, (_, i) => colour(i + 1)), ...Array.from({ length: 60 }, (_, i) => colour(i + 1, 4, 'quiet')), ...['pearl', 'metal', 'glitter', 'shift'].flatMap((k) => Array.from({ length: 40 }, (_, i) => colour(i + 1, 5, k)))]
   for (const c of all) {
     assert.ok(c, 'there is one'); for (const k in c.parts) assert.ok(c.tubes.includes(k) && PIGMENTS[k]); assert.ok(shown(toRGB(mix(c.parts))), JSON.stringify(c.parts)); assert.ok(c.tubes.length <= 7)
     for (const t of c.tubes) assert.ok(judge(c.parts, { [t]: 1 }).all > 8, `${t} alone is too close to ${JSON.stringify(c.parts)}`)
@@ -31,4 +31,13 @@ test('flakes make it change with the light, and it only fits if it fits under ev
 
 test('the tubes change every round: no set comes back within six rounds', () => {
   for (const salt of [5, 4242, 987654]) { const sets = Array.from({ length: 80 }, (_, n) => [...next(n, salt).tubes].sort().join()); for (let n = 1; n < sets.length; n++) for (let k = 1; k <= 6 && n - k >= 6; k++) assert.notEqual(sets[n], sets[n - k], `round ${n} has the tubes of round ${n - k}`) }
+})
+test('every third round gleams, pearl, metal, glitter and color shift in turn, and flakes stay in the majority', () => {
+  const kinds = Array.from({ length: 48 }, (_, i) => next(FIRST.length + i, 7).kind); assert.deepEqual(kinds.filter((_, i) => i % 3 === 0).slice(0, 5), ['pearl', 'metal', 'glitter', 'shift', 'pearl']); assert.ok(kinds.every((k, i) => (['clear', 'quiet'].includes(k)) === (i % 3 !== 0)))
+  for (let i = 0; i < 48; i += 3) { const { parts, tubes } = next(FIRST.length + i, 7), all = Object.values(parts).reduce((a, b) => a + b, 0); assert.ok(parts[tubes[0]] / all > 0.5, JSON.stringify(parts)); assert.ok(PIGMENTS[tubes[0]].flake) }
+  assert.equal(next(until(23, 'pearl'), 99).kind, 'pearl'); assert.ok(until(23, 'pearl') < 35)
+})
+test('each kind changes in its own way: metal in brightness, pearl in hue and hardly in brightness', () => {
+  const of = (p) => seen(look(p)).map((c) => ({ y: 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], warm: (c[0] - c[2]) / (c[0] + c[1] + c[2]) })), m = of({ silver: 1 }), p = of({ pearl: 1 }), s = seen(look({ shift: 1 }))
+  assert.ok(m[0].y > 5 * m[2].y); assert.ok(p[0].y < 2.2 * p[2].y); assert.ok(p[0].warm > p[1].warm && p[1].warm > p[2].warm && p[0].warm - p[2].warm > 0.08); assert.ok(s[0][2] > s[0][1] && s[1][2] > s[1][0] && s[2][1] > s[2][2])
 })

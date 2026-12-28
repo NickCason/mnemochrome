@@ -42,25 +42,25 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy),n=textureSize(uA,0),sx=ivec2(uGo.x<0.
 // What sticks to the blade: a film of its own, in cells that lie exactly over those of the glass and go along with it. Where steel and glass part, the wet paint between them splits: of a thin layer each keeps half, and of a thick one
 // the blade takes as much as it can hold. That one rule takes paint up, and leaves it on bare glass. Wet on wet, both also change some.
 const FILM = `uniform sampler2D uFilmA,uFilmB;uniform ivec2 uOrg;uniform vec3 uStick;                       // org: where the film's first cell lies on the glass; stick: how fast it splits, how fast it changes, how much the blade can hold
-void trade(vec4 a0,vec4 b0,vec4 c0,vec4 d0,float w,out vec4 A,out vec4 B){float h=thick(a0,b0),c=thick(c0,d0),t=h+c,f=uStick.x*(w*uStick.z*t/(t+2.*uStick.z)-c),m=w*uStick.y*min(h,c),up=min(max(f,0.),.2*h)+m,down=max(-f,0.)+m;
-  A=vec4(0.);B=vec4(0.);if(h>0.){A+=a0*(up/h);B+=b0*(up/h);}if(c>0.){A-=c0*(down/c);B-=d0*(down/c);}}            // what goes from the glass to the blade
+struct Two{vec4 a,b;};
+Two trade(vec4 a0,vec4 b0,vec4 c0,vec4 d0,float w){float h=thick(a0,b0),c=thick(c0,d0),t=h+c,f=uStick.x*(w*uStick.z*t/(t+2.*uStick.z)-c),m=w*uStick.y*min(h,c),up=min(max(f,0.),.2*h)+m,down=max(-f,0.)+m;
+  vec4 A=vec4(0.),B=vec4(0.);if(h>0.){A+=a0*(up/h);B+=b0*(up/h);}if(c>0.){A-=c0*(down/c);B-=d0*(down/c);}return Two(A,B);}            // what goes from the glass to the blade
 `
-const STICK = HEAD + BLADE + FILM + `void main(){ivec2 p=ivec2(gl_FragCoord.xy),g=p+uOrg,n=textureSize(uA,0);vec4 c0=texelFetch(uFilmA,p,0),d0=texelFetch(uFilmB,p,0),A,B;a=c0;b=d0;if(!within(g))return;vec2 r=vec2(g)+.5-uAt;float w=foot(r);if(w<=0.)return;
-  trade(texelFetch(uA,g,0),texelFetch(uB,g,0),c0,d0,w,A,B);put(c0+A,d0+B);}`
+const STICK = HEAD + BLADE + FILM + `void main(){ivec2 p=ivec2(gl_FragCoord.xy),g=p+uOrg,n=textureSize(uA,0);vec4 c0=texelFetch(uFilmA,p,0),d0=texelFetch(uFilmB,p,0);a=c0;b=d0;if(!within(g))return;vec2 r=vec2(g)+.5-uAt;float w=foot(r);if(w<=0.)return;
+  Two t=trade(texelFetch(uA,g,0),texelFetch(uB,g,0),c0,d0,w);put(c0+t.a,d0+t.b);}`
 // The film turns with the blade: three times it is slanted, row by row, and a row that is only pushed along loses nothing.
 const SLANT = HEAD + `uniform vec3 uS;void main(){ivec2 p=ivec2(gl_FragCoord.xy),n=textureSize(uA,0);float y=uS.x>.5?gl_FragCoord.x-.5*float(n.x):gl_FragCoord.y-.5*float(n.y),d=uS.y*y,f=floor(d);ivec2 e=uS.x>.5?ivec2(0,1):ivec2(1,0),u=p-e*int(f),v=u-e;f=d-f;vec4 A=vec4(0.),B=vec4(0.);
   if(all(greaterThanEqual(u,ivec2(0)))&&all(lessThan(u,n))){A+=texelFetch(uA,u,0)*(1.-f);B+=texelFetch(uB,u,0)*(1.-f);}if(all(greaterThanEqual(v,ivec2(0)))&&all(lessThan(v,n))){A+=texelFetch(uA,v,0)*f;B+=texelFetch(uB,v,0)*f;}put(A,B);}`
 // Colours mix where paint is sheared, and that is where it lies thin between the blade and the glass: there spots change some of their paint, equal parts, so that no height changes. A thick heap is only pushed, and keeps its colours apart.
 // At the ends of the blade paint is squeezed out, and what is too steep round about it gives way.
 const ROLL = HEAD + BLADE + FILM + `uniform int uFar;uniform float uAhead,uStiff,uClose,uFlee;uniform ivec2 uO[4];uniform vec4 uRoll;                      // O: who changes with whom; roll: how much far off, how much next to each other, how strongly it is squeezed out at the ends, how thin it must lie to mix
-ivec2 p,n;vec2 r;vec4 a0,b0,A,B;float h;
 float thin(float h){return .006+.994*exp(-h*h/(uRoll.w*uRoll.w));}
-void swap(vec4 a1,vec4 b1,float h1,float w){float m=w*min(h,h1);if(m>0.){A+=m*(a1/h1-a0/h);B+=m*(b1/h1-b0/h);}}
-void main(){p=ivec2(gl_FragCoord.xy);n=textureSize(uA,0);r=gl_FragCoord.xy-uAt;a0=texelFetch(uA,p,0);b0=texelFetch(uB,p,0);h=thick(a0,b0);a=a0;b=b0;float near=off(r)/uBlade.w;if(!within(p)||near>(uFar>0?1.1:.34))return;A=a0;B=b0;
-  if(h>0.&&near<.05)for(int i=0;i<8;i++){ivec2 o=i<4?uO[i]:-uO[i-4],u=p+o;if(!within(u))continue;float w=foot(r+vec2(o)*.5);if(w<=0.)continue;vec4 a1=texelFetch(uA,u,0),b1=texelFetch(uB,u,0);float h1=thick(a1,b1);swap(a1,b1,h1,w*uRoll.x*thin(max(h,h1)));}
+#define SWAP(a1,b1,h1,much) {float some=(much)*min(h,h1);if(some>0.){A+=some*(a1/h1-a0/h);B+=some*(b1/h1-b0/h);}}
+void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec2 r=gl_FragCoord.xy-uAt;vec4 a0=texelFetch(uA,p,0),b0=texelFetch(uB,p,0),A,B;float h=thick(a0,b0);a=a0;b=b0;float near=off(r)/uBlade.w;if(!within(p)||near>(uFar>0?1.1:.34))return;A=a0;B=b0;
+  if(h>0.&&near<.05)for(int i=0;i<8;i++){ivec2 o=uO[i&3]*(i<4?1:-1),u=p+o;if(!within(u))continue;float w=foot(r+vec2(o)*.5);if(w<=0.)continue;vec4 a1=texelFetch(uA,u,0),b1=texelFetch(uB,u,0);float h1=thick(a1,b1);SWAP(a1,b1,h1,w*uRoll.x*thin(max(h,h1)))}
   vec2 out_=vec2(-uEdge.y,uEdge.x);
   if(near<.32)for(int i=0;i<4;i++){ivec2 o=i==0?ivec2(1,0):i==1?ivec2(-1,0):i==2?ivec2(0,1):ivec2(0,-1),u=p+o;if(!within(u))continue;
-    vec4 a1=texelFetch(uA,u,0),b1=texelFetch(uB,u,0);float h1=thick(a1,b1),d=h1-h;vec2 m=r+vec2(o)*.5;float q=dot(m,out_),w=foot(m);if(h>0.&&h1>0.)swap(a1,b1,h1,w*uRoll.y*thin(max(h,h1)));
+    vec4 a1=texelFetch(uA,u,0),b1=texelFetch(uB,u,0);float h1=thick(a1,b1),d=h1-h;vec2 m=r+vec2(o)*.5;float q=dot(m,out_),w=foot(m);if(h>0.&&h1>0.)SWAP(a1,b1,h1,w*uRoll.y*thin(max(h,h1)))
     float c=dot(vec2(o),out_)*sign(q)*w*uRoll.z*smoothstep(uBlade.x-.34*uBlade.w,uBlade.x-.02*uBlade.w,abs(q)),hd=c>0.?h:h1,f=c*hd*smoothstep(.01,.16,hd)-d*uClose*smoothstep(.34,.18,off(m)/uBlade.w)*smoothstep(.2,-.4,uAhead*dot(m,uEdge)/uBlade.y)*smoothstep(.001,.012,min(h,h1));                    // f: what this spot gives
     if(f<0.&&h1>0.){A-=a1*(f/h1);B-=b1*(f/h1);}else if(f>0.&&h>0.){A-=a0*(f/h);B-=b0*(f/h);}
     f=min(.14*max(0.,abs(d)-stands(.5*(h+h1),uStiff)/uBlade.w),.09*max(h,h1))*smoothstep(.30,.08,off(m)/uBlade.w);if(f<=0.)continue;if(d>0.){A+=a1*(f/h1);B+=b1*(f/h1);}else{A-=a0*(f/h);B-=b0*(f/h);}}
@@ -70,7 +70,7 @@ void main(){p=ivec2(gl_FragCoord.xy);n=textureSize(uA,0);r=gl_FragCoord.xy-uAt;a
   // ahead of the blade the heap gives way while it is pushed: in larger steps, or it would only grow into a tower there, and in a tower all colours become one
   if(uFar>0&&uAhead*dot(r,uEdge)/uBlade.w>-.25)for(int i=0;i<4;i++){ivec2 o=(i==0?ivec2(1,0):i==1?ivec2(-1,0):i==2?ivec2(0,1):ivec2(0,-1))*uFar,u=p+o;if(!within(u))continue;vec2 m=r+vec2(o)*.5;float s=uAhead*dot(m,uEdge)/uBlade.w,w=smoothstep(-.10,.16,s)*smoothstep(1.0,.55,off(m)/uBlade.w);if(w<=0.)continue;
     vec4 a1=texelFetch(uA,u,0),b1=texelFetch(uB,u,0);float h1=thick(a1,b1),d=h1-h,f=w*min(.06*max(0.,abs(d)-stands(.5*(h+h1),uStiff*.7)*float(uFar)/uBlade.w),.06*max(h,h1));if(f<=0.)continue;if(d>0.){A+=a1*(f/h1);B+=b1*(f/h1);}else{A-=a0*(f/h);B-=b0*(f/h);}}
-  float w=foot(r);if(w>0.&&uStick.x>0.){vec4 X,Y;ivec2 u=p-uOrg;trade(a0,b0,texelFetch(uFilmA,u,0),texelFetch(uFilmB,u,0),w,X,Y);A-=X;B-=Y;}
+  float w=foot(r);if(w>0.&&uStick.x>0.){ivec2 u=p-uOrg;Two t=trade(a0,b0,texelFetch(uFilmA,u,0),texelFetch(uFilmB,u,0),w);A-=t.a;B-=t.b;}
   put(A,B);}`
 // A rope of paint, laid down bit by bit.
 const SQUEEZE = HEAD + `uniform vec4 uP,uAddA,uAddB;void main(){                            // P: where, how thick the rope, how much of it (as height)
@@ -88,10 +88,10 @@ const GATHER = HEAD + `uniform vec4 uTrueA,uTrueB;uniform vec3 uG;void main(){ve
   float in_=step(max(abs(u.x-.5),abs(u.y-.5)),.5),h=thick(a0,b0)*in_;a=mix(a0*in_,uTrueA*h,uG.z);b=vec4(mix(b0.xyz*in_,uTrueB.xyz*h,uG.z),0.);}`
 const TIDY = HEAD + RIM + `uniform float uKeep,uEdge;void main(){vec2 x=(vUv-.5)*uSize;float d=max(abs(x.x),abs(x.y))-uRim,k=uEdge>0.?(d<0.&&d>-uEdge*(.7+.6*noise(x*5.))?uKeep:1.):d>0.?uKeep:1.;a=texelFetch(uA,ivec2(gl_FragCoord.xy),0)*k;b=texelFetch(uB,ivec2(gl_FragCoord.xy),0)*k;}`
 // The glass is lifted: what hangs over its edge tears off there. That part stays on the table, and moves a little away from the edge, by whole cells, so nothing of it gets lost.
-const TORN = `uniform float uRim;uniform int uGo;bool from(out ivec2 u){vec2 x=(vUv-.5)*uSize,q=abs(x)-uRim;ivec2 p=ivec2(gl_FragCoord.xy),d=ivec2(q.x>0.?(x.x>0.?1:-1):0,q.y>0.?(x.y>0.?1:-1):0);u=p-d*uGo;if(d==ivec2(0))return true;vec2 c=uSize/vec2(textureSize(TEX,0)),y=abs((vec2(u)+.5)*c-uSize*.5)-uRim;return (d.x==0||y.x>0.)&&(d.y==0||y.y>0.);}
+const TORN = `uniform float uRim;uniform int uGo;ivec3 from(){vec2 x=(vUv-.5)*uSize,q=abs(x)-uRim;ivec2 p=ivec2(gl_FragCoord.xy),d=ivec2(q.x>0.?(x.x>0.?1:-1):0,q.y>0.?(x.y>0.?1:-1):0),u=p-d*uGo;if(d==ivec2(0))return ivec3(u,1);vec2 c=uSize/vec2(textureSize(TEX,0)),y=abs((vec2(u)+.5)*c-uSize*.5)-uRim;return ivec3(u,(d.x==0||y.x>0.)&&(d.y==0||y.y>0.)?1:0);}
 `
-const TEAR = HEAD + TORN.replace('TEX', 'uA') + `void main(){ivec2 u;if(from(u)){a=texelFetch(uA,u,0);b=texelFetch(uB,u,0);}else{a=vec4(0.);b=vec4(0.);}}`
-const TEAR_TOP = COVER + TORN.replace('TEX', 'uTA') + `void main(){ivec2 u;if(from(u)){a=texelFetch(uTA,u,0);b=texelFetch(uTB,u,0);}else{a=vec4(0.);b=vec4(0.);}}`
+const TEAR = HEAD + TORN.replace('TEX', 'uA') + `void main(){ivec3 u=from();if(u.z>0){a=texelFetch(uA,u.xy,0);b=texelFetch(uB,u.xy,0);}else{a=vec4(0.);b=vec4(0.);}}`
+const TEAR_TOP = COVER + TORN.replace('TEX', 'uTA') + `void main(){ivec3 u=from();if(u.z>0){a=texelFetch(uTA,u.xy,0);b=texelFetch(uTB,u.xy,0);}else{a=vec4(0.);b=vec4(0.);}}`
 const SUCK = HEAD + `uniform vec3 uC,uG;void main(){vec2 x=(vUv-.5)*uSize-uC.xy;float r=length(x)/uC.z;a=texelFetch(uA,ivec2(gl_FragCoord.xy),0);b=texelFetch(uB,ivec2(gl_FragCoord.xy),0);if(r>=1.)return;float w=smoothstep(1.,.3,r),c=cos(uG.y*w),s=sin(uG.y*w);vec2 q=x*(1.+uG.x*w);q=vec2(c*q.x-s*q.y,s*q.x+c*q.y);
   vec2 u=(q+uC.xy)/uSize+.5;float k=mix(1.,uG.z,smoothstep(1.,.93,r));a=textureLod(uA,u,0.)*k;b=textureLod(uB,u,0.)*k;}`
 // Left alone, a heap that is too steep slumps, over the edge of the glass too; and what is sharper than thick paint can be grows a little rounder. Where the glass is dry it only goes when pushed: so an edge stays an edge.

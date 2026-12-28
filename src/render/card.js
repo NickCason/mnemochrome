@@ -27,9 +27,9 @@ vec4 card(vec2 p){
   float fl=left>.5?uHereF.g+uHereB.g:m*(uYoursF.g+uYoursB.g);if(fl>.001){vec3 n=normalize(vec3((turn(p)-vec2(-1.6,1.2))*.045,1.));if(left>.5)c+=flakes(Gleam(uHereF,uHereM,uHereB,uHereG),n,p,0.);else c+=m*flakes(Gleam(uYoursF,uYoursM,uYoursB,uYoursG),n,p,0.);}
   // the edge of the tape: where mist has crept against it stands the finest line, and that is gone once it is dry
   return vec4(c,m*uCard.w);}
-/** Paper and tape over the first half: q in the card's directions; r: which colour, a: is it there. */
-float sheet(vec2 p,out float tape){float w=.028*(noise(vec2(p.y*3.,2.))-.5)+.02*(noise(vec2(p.y*19.,7.))-.5);tape=step(-1.55+.05*w,p.x)*step(abs(p.y),uCard.y*.5+.72+.05*(noise(vec2(p.x*22.,3.))-.5));
-  float pap=step(-uCard.x*.5-1.15,p.x)*step(p.x,-.35)*step(abs(p.y),uCard.y*.5+.42);return max(tape*step(p.x,0.),pap)*step(p.x,0.);}
+/** Paper and tape over the first half, p in the card's directions. x: is anything there, y: is it tape. */
+vec2 sheet(vec2 p){float w=.028*(noise(vec2(p.y*3.,2.))-.5)+.02*(noise(vec2(p.y*19.,7.))-.5);float tape=step(-1.55+.05*w,p.x)*step(abs(p.y),uCard.y*.5+.72+.05*(noise(vec2(p.x*22.,3.))-.5));
+  float pap=step(-uCard.x*.5-1.15,p.x)*step(p.x,-.35)*step(abs(p.y),uCard.y*.5+.42);return vec2(max(tape*step(p.x,0.),pap)*step(p.x,0.),tape);}
 vec3 front(vec2 p,float tape){vec3 c=mix(vec3(.60,.60,.592)*(1.+.05*(fbm(p*2.2)-.5)+.03*grain(p*.7)),vec3(.70,.695,.665)*(1.+.10*(noise(vec2(p.x*3.,p.y*42.))-.5)+.05*(noise(vec2(p.x*9.,p.y*90.))-.5)),tape);float m=mist(p).x;return mix(c,uYours*.97,m*.94);}
 void main(){
   vec2 h=uCard.xy*.5,l=vec2(dot(turn(vec2(1.,0.)),-uTo),dot(turn(vec2(0.,1.)),-uTo));float d=box(q,h,.10),s=.50*smoothstep(.42,-.30,box(q-l*.22,h,.1));
@@ -39,16 +39,16 @@ void main(){
   float cov=0.;
   if(uCover.x>.5){
     // it rolls up along a line that runs down the seam, a little slanting
-    vec2 dir=normalize(vec2(-.42,-1.));float R=.62,at=mix(h.y+1.2,-h.y-6.5,uCover.y)-0.,D=dot(q-vec2(0.,at),dir);float tape;
+    vec2 dir=normalize(vec2(-.42,-1.));float R=.62,at=mix(h.y+1.2,-h.y-6.5,uCover.y)-0.,D=dot(q-vec2(0.,at),dir);
     if(D<0.){                                                                              // here it has been lifted; perhaps the roll hangs over it
       float over=-D,sh=smoothstep(1.7,.35,over)*smoothstep(.9,-.5,(q-dir*D).x)*smoothstep(0.,.04,uCover.y);c*=1.-.38*sh;
     }
-    if(D>=0.){float in_=sheet(q,tape);if(in_>.5){float g=0.;vec3 f=front(q,tape);f*=1.-.16*smoothstep(.10,.0,abs(q.x+1.55))*step(q.x,-1.55);f*=1.-.10*smoothstep(-.10,.0,q.x)*step(-.10,q.x);c=f;a=1.;cov=1.;}
-      else if(a<.5){float t2;float sh=sheet(q-l*.10,t2);s=max(s,.35*sh);}
-      else c*=1.-.28*smoothstep(.16,.0,q.x)*step(0.,q.x)*sheet(vec2(-.01,q.y),tape);}
+    if(D>=0.){vec2 here=sheet(q);if(here.x>.5){float g=0.;vec3 f=front(q,here.y);f*=1.-.16*smoothstep(.10,.0,abs(q.x+1.55))*step(q.x,-1.55);f*=1.-.10*smoothstep(-.10,.0,q.x)*step(-.10,q.x);c=f;a=1.;cov=1.;}
+      else if(a<.5){float sh=sheet(q-l*.10).x;s=max(s,.35*sh);}
+      else c*=1.-.28*smoothstep(.16,.0,q.x)*step(0.,q.x)*sheet(vec2(-.01,q.y)).x;}
     // the roll: seen from above, its near side is the back of the sheet
     float E=D+R*1.15;if(uCover.y>.002&&abs(E)<R){float ph=asin(clamp(E/R,-1.,1.));vec2 base=q-dir*D;
-      vec2 up=base+dir*(R*(3.14159-ph)-R*1.15);up=base+dir*(-(-1.15*R)+0.)*0.+dir*(R*(1.5708-ph));float t3,in3=sheet(up,t3);
+      vec2 up=base+dir*(R*(3.14159-ph)-R*1.15);up=base+dir*(-(-1.15*R)+0.)*0.+dir*(R*(1.5708-ph));vec2 back=sheet(up);float in3=back.x,t3=back.y;
       if(in3>.5){float z=cos(ph);vec2 n2=turn(dir)*sin(ph);float lit=clamp(.62+.55*dot(normalize(vec3(n2,z)),normalize(vec3(uTo,1.05))),0.,1.3);c=mix(vec3(.66,.66,.652)*(1.+.04*grain(up)),vec3(.74,.735,.70),t3)*lit;a=1.;cov=1.;}
     }
   }

@@ -36,18 +36,19 @@ uniform vec4 uCoverA,uCoverB;       // how strongly each scatters
 uniform vec4 uEye[9];               // twelve bands to red, green, blue
 uniform vec4 uFlakeA,uFlakeB;       // how many flakes there are in each paint
 uniform vec3 uFace[7],uMid[7],uFlop[7],uSpark[7];uniform vec4 uVeilA,uVeilB,uPlainA,uPlainB;
-/** A coat of so much of each paint over a ground that gives back g of every band. */
-vec3 coat(vec4 a,vec4 b,float g,out float hides,out Gleam m){
+/** A coat of so much of each paint over a ground that gives back g of every band: its color, how much of the ground it hides, how it gleams. */
+struct Coat{vec3 c;float hides;Gleam m;};
+Coat coat(vec4 a,vec4 b,float g){
   float S=dot(a,uCoverA)+dot(b.xyz,uCoverB.xyz)+1e-6;vec4 k[3];
   for(int i=0;i<3;i++)k[i]=(a.x*uK[i]+a.y*uK[3+i]+a.z*uK[6+i]+a.w*uK[9+i]+b.x*uK[12+i]+b.y*uK[15+i]+b.z*uK[18+i])/S;
   vec3 c=vec3(0.);float d=S*150.;
   for(int i=0;i<3;i++){vec4 A=1.+k[i],B=sqrt(max(A*A-1.,1e-7)),q=B/tanh(clamp(B*d,1e-4,9.)),R=(1.-g*(A-q))/(A-g+q);c+=vec3(dot(R,uEye[i]),dot(R,uEye[3+i]),dot(R,uEye[6+i]));}
-  hides=1.-exp(-d*1.2);m.face=m.mid=m.flop=m.spark=vec3(0.);
+  float hides=1.-exp(-d*1.2);Gleam m=Gleam(vec3(0.),vec3(0.),vec3(0.),vec3(0.));
   float fl=dot(a,uFlakeA)+dot(b.xyz,uFlakeB.xyz),h=dot(a,vec4(1.))+b.x+b.y+b.z;
   if(fl>1e-5){vec4 fa=a*uFlakeA/fl,fb=b*uFlakeB/fl;float w[7]=float[7](fa.x,fa.y,fa.z,fa.w,fb.x,fb.y,fb.z);for(int i=0;i<7;i++){m.face+=w[i]*uFace[i];m.mid+=w[i]*uMid[i];m.flop+=w[i]*uFlop[i];m.spark+=w[i]*uSpark[i];}
     float some=(1.-exp(-3.2*fl/h))*(1.-exp(-h*60.));vec4 pa=a*uPlainA,pb=b*uPlainB;vec3 T=vec3(0.);for(int i=0;i<3;i++){vec4 e=exp(-2.6*(pa.x*uK[i]+pa.y*uK[3+i]+pa.z*uK[6+i]+pa.w*uK[9+i]+pb.x*uK[12+i]+pb.y*uK[15+i]+pb.z*uK[18+i])/h);T+=vec3(dot(e,uEye[i]),dot(e,uEye[3+i]),dot(e,uEye[6+i]));}T=max(T,0.)*some;
     m.face*=T;m.mid*=T;m.flop*=T;m.spark.xy*=some;c*=1.-some*(dot(fa,uVeilA)+dot(fb.xyz,uVeilB.xyz));}
-  return c;}`
+  return Coat(c,hides,m);}`
 
 const PLACE_ = `uniform vec4 uGlass,uFlip;in vec2 x,vUv;out vec4 o;                       // flip: cosine and sine of how far the palette is turned over, how high its middle is held, how high the eye is over the table
 /** Which place of the palette one sees where the table has the place p, in the palette's own directions; w: how much smaller it looks there across the axis it turns round. */
@@ -113,7 +114,7 @@ void main(){vec2 p0=x-uGlass.xy,l=uTo;vec3 h0=onto(p0);vec4 c0=texelFetch(uGroun
       if(uFlip.y>.001&&!lies)nn=normalize(vec3(nn.x*uFlip.x-nn.z*uFlip.y,nn.y,max(nn.x*uFlip.y+nn.z*uFlip.x,.08)));                 // (it is turned with the palette, and mirrors the window from another side)
       // the shadow a heap throws down to the right, softer the farther away
       float sh=0.;for(int i=1;i<5;i++){float k=float(i)*.13;sh=max(sh,textureLod(uLow,u+l*k/uSize,0.).x*(1.-.10*float(i))-H.x-k*.42);}float shade=1.-.55*smoothstep(0.,.16,sh);
-      float hides;Gleam gl;vec3 p=coat(a,b,mix(uWood,.52,in_)*(1.-.4*smoothstep(0.,.8,under)),hides,gl);float wet=smoothstep(.0008,.0045,H.x);
+      Coat laid=coat(a,b,mix(uWood,.52,in_)*(1.-.4*smoothstep(0.,.8,under)));float hides=laid.hides;Gleam gl=laid.m;vec3 p=laid.c;float wet=smoothstep(.0008,.0045,H.x);
       // light on the paint: what faces the window is brighter, hollows are darker
       vec3 L=normalize(vec3(l,1.05));float lam=max(0.,dot(nn,L))/L.z,hollow=clamp(1.+(H.x-hl)*2.2,.62,1.12);
       vec3 v=normalize(vec3((uView.xy-x)*.012,1.)),r=reflect(-v,nn);float fr=.04+.96*pow(1.-max(0.,dot(nn,v)),5.),kink=clamp(length(fwidth(nn.xy))*2.2-.10,0.,1.),rough=.045+.30*kink;                  // where the surface bends within one point of the picture, the glint spreads: else it would break into dots

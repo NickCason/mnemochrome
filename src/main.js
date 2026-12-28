@@ -1,6 +1,6 @@
 // The game. One looks at a color on the back of the palette, turns it over, and mixes it back from memory; loads the airbrush, sprays the bare half of a board, and pulls the paper off the other half. Is there a seam?
 import { KINDS, Pulse, carefully, context, compiled } from './gl/gl.js'
-import { Entry, enough, told, way } from './gl/diary.js'
+import { Entry, enough, named, told, way, without } from './gl/diary.js'
 import { Glass, KNIFE, SCRAPER, BROOM } from './paint/glass.js'
 import { Table } from './render/table.js'
 import { Card, CARD } from './render/card.js'
@@ -18,8 +18,8 @@ import { CUT } from './game/kit.js'
 let canvas = document.getElementById('gl')
 const $ = (id) => document.getElementById(id), { min, max, hypot, sin, cos, exp, abs, sqrt, PI } = Math, ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t))
 /** A tablet or phone can run out of memory, and then the browser takes the graphics away or ends the page without a word. That is written down, and the next time the game asks for less: 0 all of it, 1 smaller pictures and fewer points, 2 the plain gray table. */
-const LEAN = 'mnemochrome.lean', lean = (() => { try { const n = JSON.parse(localStorage.getItem(LEAN)) || {}, crashed = n.boot && Date.now() - n.boot < 6e5; return { level: min(2, (Date.now() - (n.at || 0) < 864e5 ? n.level || 0 : 0) + (crashed ? 1 : 0)), at: crashed ? Date.now() : n.at || 0 } } catch { return { level: 0, at: 0 } } })(), note = (o) => { try { localStorage.setItem(LEAN, JSON.stringify(Object.assign(lean, o))) } catch {} }
-const BOARD = 46, SIZE = 0.82, still = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches, gentle = way(touch && lean.level > 0) // where the board lies on the table, seen from the palette; how large the tubes are
+const LEAN = 'mnemochrome.lean.2', lean = (() => { try { const n = JSON.parse(localStorage.getItem(LEAN)) || {}, crashed = n.boot && Date.now() - n.boot < 6e5; return { level: min(2, (Date.now() - (n.at || 0) < 864e5 ? n.level || 0 : 0) + (crashed ? 1 : 0)), at: crashed ? Date.now() : n.at || 0 } } catch { return { level: 0, at: 0 } } })(), note = (o) => { try { localStorage.setItem(LEAN, JSON.stringify(Object.assign(lean, o))) } catch {} }
+const BOARD = 46, SIZE = 0.82, still = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches, gentle = way(), no = without() // where the board lies on the table, seen from the palette; how large the tubes are
 if (gentle > 1) lean.level = 2 // (see diary.js: how gently it goes about it this time)
 const HELD = touch ? 'Tap where you want a drop, hold for more. Tap beside the glass to put it back.' : 'Click where you want a drop, hold for more. Click beside the glass to put it back.'
 const GLEAMS = { pearl: 'Pearl changes with the light.', metal: 'Metal changes with the light.', glitter: 'It glitters when the light moves.', shift: 'It turns from violet to green with the light.', ember: 'It turns from gold to magenta with the light.', crazy: 'Two effects in one: it changes with the light.' }
@@ -38,7 +38,7 @@ const shade = (parts) => { const l = look(parts); return hex(seen(l)[1]) } // a 
 class App {
   constructor(gl, P) {
     Object.assign(this, { gl, t: 0, s: 0, scale: 1, state: '', lean: [0, 0], to: [0, 0], cam: null, flip: 0, tubes: [], done: [], brush: { x: 14, y: 9, a: 0.5, lift: 1, press: 0, full: 0, sway: 0, on: 0 }, target: null, mine: null, looks: 0, ring: { x: 0, y: 0, r: 1.5, on: 0 }, light: 'day', lit: null, hover: null, noted: null, dawn: 1, shone: '', place: 'palette', sel: -1, small: '', finger: false, dragged: false, rush: 0, spent: 0, clock: 0, pair: ['day', 'day'], sound: new Sound(`${import.meta.env?.BASE_URL || '/'}kit.mp3?${CUT}`) }); if (kept.mute) this.sound.mute(true)
-    const small = min(innerWidth, innerHeight) < 600; this.glass = new Glass(gl, P.glass, 10.4, gentle > 1 ? 50 : small ? 75 : 100); this.table = new Table(gl, canvas, P.table); this.card = new Card(gl, P.card); this.things = new Things(gl); this.knife = new Knife(this.glass)
+    const small = min(innerWidth, innerHeight) < 600; this.glass = new Glass(gl, P.glass, 10.4, gentle > 1 ? 50 : small ? 75 : 100, 1.3, no); this.table = new Table(gl, canvas, P.table); this.card = new Card(gl, P.card); this.things = new Things(gl); this.knife = new Knife(this.glass)
     this.hands(); addEventListener('resize', () => (this.w = 0)); this.layout(); this.title()
   }
   // ---------------------------------------------------------------- where everything lies
@@ -355,7 +355,7 @@ async function start() {
   document.body.classList.add('room'); const first = Object.assign(Object.create(App.prototype), { scale: 1, tubes: [], place: 'palette' }); first.layout(); $('big').textContent = 'Mnemochrome'; $('small').textContent = WHAT; $('words').className = ''; const wait = setTimeout(() => ($('acts').textContent = 'Unpacking the tubes.'), 900)
   await Promise.race([document.fonts.load('640 40px Archivo'), new Promise((r) => setTimeout(r, 1500))]); await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)))
   await newest(); if (lean.level) first.layout(); note({ boot: Date.now() }); for (const [on, k] of [[window, 'pagehide'], [document, 'visibilitychange']]) on.addEventListener(k, () => (k === 'pagehide' || document.hidden) && note({ boot: 0 })); const gl = await graphics()                 // whoever puts it away has not seen it fall
-  const log = new Entry({ way: gentle, level: lean.level, kind, held: 0 }); if (!gl) { clearTimeout(wait); log.done('refused'); return refused() }
+  const log = new Entry({ way: gentle, no: named(no), level: lean.level, kind, held: 0 }); if (!gl) { clearTimeout(wait); log.done('refused'); return refused() }
   let over = false; const stop = (how) => { if (over) return; over = true; log.done(left() ? 'away' : how); if (window.app) window.app.frame = () => {}; if (enough()) { clearTimeout(wait); document.body.classList.remove('room', 'plain'); return refused() } again() }
   $('small').textContent = WHAT; canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); stop('event') })
   const P = { glass: Glass.programs(gl), table: Table.programs(gl), card: Card.programs(gl) }

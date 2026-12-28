@@ -47,7 +47,7 @@ Two trade(vec4 a0,vec4 b0,vec4 c0,vec4 d0,float w){float h=thick(a0,b0),c=thick(
   vec4 A=vec4(0.),B=vec4(0.);if(h>0.){A+=a0*(up/h);B+=b0*(up/h);}if(c>0.){A-=c0*(down/c);B-=d0*(down/c);}return Two(A,B);}            // what goes from the glass to the blade
 `
 const STICK = HEAD + BLADE + FILM + `void main(){ivec2 p=ivec2(gl_FragCoord.xy),g=p+uOrg,n=textureSize(uA,0);vec4 c0=texelFetch(uFilmA,p,0),d0=texelFetch(uFilmB,p,0);a=c0;b=d0;if(!within(g))return;vec2 r=vec2(g)+.5-uAt;float w=foot(r);if(w<=0.)return;
-  Two t=trade(texelFetch(uA,g,0),texelFetch(uB,g,0),c0,d0,w);put(c0+t.a,d0+t.b);}`
+  vec4 a1=texelFetch(uA,g,0),b1=texelFetch(uB,g,0);Two t=trade(a1,b1,c0,d0,w);put(c0+t.a,d0+t.b);}`
 // The film turns with the blade: three times it is slanted, row by row, and a row that is only pushed along loses nothing.
 const SLANT = HEAD + `uniform vec3 uS;void main(){ivec2 p=ivec2(gl_FragCoord.xy),n=textureSize(uA,0);float y=uS.x>.5?gl_FragCoord.x-.5*float(n.x):gl_FragCoord.y-.5*float(n.y),d=uS.y*y,f=floor(d);ivec2 e=uS.x>.5?ivec2(0,1):ivec2(1,0),u=p-e*int(f),v=u-e;f=d-f;vec4 A=vec4(0.),B=vec4(0.);
   if(all(greaterThanEqual(u,ivec2(0)))&&all(lessThan(u,n))){A+=texelFetch(uA,u,0)*(1.-f);B+=texelFetch(uB,u,0)*(1.-f);}if(all(greaterThanEqual(v,ivec2(0)))&&all(lessThan(v,n))){A+=texelFetch(uA,v,0)*f;B+=texelFetch(uB,v,0)*f;}put(A,B);}`
@@ -70,7 +70,7 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec2 r=gl_FragCoord.xy-uAt;vec4 a0=te
   // ahead of the blade the heap gives way while it is pushed: in larger steps, or it would only grow into a tower there, and in a tower all colours become one
   if(uFar>0&&uAhead*dot(r,uEdge)/uBlade.w>-.25)for(int i=0;i<4;i++){ivec2 o=(i==0?ivec2(1,0):i==1?ivec2(-1,0):i==2?ivec2(0,1):ivec2(0,-1))*uFar,u=p+o;if(!within(u))continue;vec2 m=r+vec2(o)*.5;float s=uAhead*dot(m,uEdge)/uBlade.w,w=smoothstep(-.10,.16,s)*smoothstep(1.0,.55,off(m)/uBlade.w);if(w<=0.)continue;
     vec4 a1=texelFetch(uA,u,0),b1=texelFetch(uB,u,0);float h1=thick(a1,b1),d=h1-h,f=w*min(.06*max(0.,abs(d)-stands(.5*(h+h1),uStiff*.7)*float(uFar)/uBlade.w),.06*max(h,h1));if(f<=0.)continue;if(d>0.){A+=a1*(f/h1);B+=b1*(f/h1);}else{A-=a0*(f/h);B-=b0*(f/h);}}
-  float w=foot(r);if(w>0.&&uStick.x>0.){ivec2 u=p-uOrg;Two t=trade(a0,b0,texelFetch(uFilmA,u,0),texelFetch(uFilmB,u,0),w);A-=t.a;B-=t.b;}
+  float w=foot(r);if(w>0.&&uStick.x>0.){ivec2 u=p-uOrg;vec4 c0=texelFetch(uFilmA,u,0),d0=texelFetch(uFilmB,u,0);Two t=trade(a0,b0,c0,d0,w);A-=t.a;B-=t.b;}
   put(A,B);}`
 // A rope of paint, laid down bit by bit.
 const SQUEEZE = HEAD + `uniform vec4 uP,uAddA,uAddB;void main(){                            // P: where, how thick the rope, how much of it (as height)
@@ -123,7 +123,7 @@ export const BROOM = { ...SCRAPER, flee: 0 }
 export class Glass {
   static programs(gl) { const P = (f, n) => new Program(gl, QUAD, f, n); return { push: P(PUSH, 'push'), roll: P(ROLL, 'roll'), stick: P(STICK, 'stick'), slant: P(SLANT, 'slant'), work: P(WORK, 'work'), rest: P(REST, 'rest'), squeeze: P(SQUEEZE, 'squeeze'), fresh: P(FRESH, 'fresh'), stir: P(STIR, 'stir'), fade: P(FADE, 'fade'), wipe: P(WIPE, 'wipe'), slump: P(SLUMP, 'slump'), weigh: P(WEIGH, 'weigh'), give: P(GIVE, 'give'), gather: P(GATHER, 'gather'), suck: P(SUCK, 'suck'), tidy: P(TIDY, 'tidy'), tear: P(TEAR, 'tear'), tearTop: P(TEAR_TOP, 'tearTop'), height: P(HEIGHT, 'height'), soft: P(SOFT, 'soft') } }
   /** sheet: how large the glass is; round it lies as much of the table as paint can reach; fine: so many cells to a centimetre, a multiple of five. */
-  constructor(gl, programs, sheet = 10.4, fine = 100, table = 1.3) {
+  constructor(gl, programs, sheet = 10.4, fine = 100, table = 1.3, no = {}) { this.no = no                                   // no: what it has to do without (see diary.js)
     const w = 2 * round((sheet / 2 + table) / FIELD) * FIELD, W = round(w * fine), F = round(w / FIELD)
     Object.assign(this, { gl, p: programs, sheet, rim: sheet / 2, w, h: w, W, H: W, fine, dirty: true, all: Array(7).fill(0), off: Array(7).fill(0), stuck: Array(7).fill(0), seed: 1, way: 0, moved: 0, last: null, live: null, held: null, front: 1, odd: 0, lot: 0 })
     const two = () => { const t = [0, 1].map(() => texture(gl, W, W, 'rgba16f', { linear: true })); return { t, f: target(gl, t) } }
@@ -178,7 +178,7 @@ export class Glass {
   _lie(a) { let d = a - this.lies; while (d > Math.PI / 2) d -= Math.PI; while (d < -Math.PI / 2) d += Math.PI; if (abs(d) < 0.04) return; this.lies = a; const n = ceil(abs(d) / 0.6), q = d / n, t = -Math.tan(q / 2); for (let i = 0; i < n; i++) for (const S of [[0, t, 0], [1, sin(q), 0], [0, t, 0]]) this._film('slant', { uS: S }) }
   /** The knife goes from one place to another. a: which way its blade lies, turned: which way it lay before; without them it lies across the way. Every step is exactly one cell long; what is left over waits for the next time: steps of unequal length would show as rungs in the paint. */
   stroke([x0, y0], [x1, y1], { a = null, turned = a, ...tool } = {}) {
-    const { long, broad, left, roll, stick, stiff, sweep = 0, close = 0.12, flee = 0 } = { ...KNIFE, ...tool, ...this.hold }
+    const { long, broad, left, roll, stick: sticks, stiff, sweep = 0, close = 0.12, flee = 0 } = { ...KNIFE, ...tool, ...this.hold }, stick = this.no.film ? [0, 0, sticks[2]] : sticks
     if (this.way && this.pen) [x0, y0] = this.pen; else this.pen = [x0, y0]
     const { fine, w } = this, l = hypot(x1 - x0, y1 - y0), T = l > 1e-6 ? [(x1 - x0) / l, (y1 - y0) / l] : [0, 0], per = (abs(T[0]) + abs(T[1])) * (sweep ? 1.9 : 1), n = Math.floor(l * fine * per); if (!n) return
     const d = n / (fine * per), go = [T[0] / per, T[1] / per], R = 0.36
@@ -187,13 +187,13 @@ export class Glass {
       const k = (i + 0.5) / n, x = x0 + T[0] * d * k, y = y0 + T[1] * d * k, at = [X(x), X(y)]; this.way += d / n
       const q = a === null ? 0 : turned + (a - turned) * k, e = a === null ? T : [-sin(q), cos(q)], f = e[0] * T[0] + e[1] * T[1]; this.front = i || this.way > d / n + 1e-9 ? this.front + (f - this.front) * 0.05 : f
       const B = { uAt: at, uEdge: e, uBlade: blade, uRimAt: [this.W / 2, this.rim * fine], uStiff: stiff }, rx = (abs(e[1]) * long + abs(e[0]) * broad + R) * fine, ry = (abs(e[0]) * long + abs(e[1]) * broad + R) * fine, cl = (v) => max(0, min(this.W, v)), box = [cl(Math.floor(at[0] - rx)), cl(Math.floor(at[1] - ry)), cl(ceil(at[0] + rx)), cl(ceil(at[1] + ry))]; this._pass('push', { ...B, uGo: go, uSweep: sweep ? 0.85 : 0, uFilm: sweep ? 0.1 : 1, uNick: this.nick, uLeft: left, uFront: this.front }, box)
-      if (this.odd++ % 3 === 2) { if (stick[0]) this._lie(q); const O = [], F = { uOrg: [Math.floor(at[0]) - this.V / 2, Math.floor(at[1]) - this.V / 2], uStick: stick, uFilmA: this.film[0].t[0], uFilmB: this.film[0].t[1] }; for (let j = 0; j < 4; j++) { const r = Math.random(), g = Math.random() * 6.2832, l = (0.05 + 0.75 * r) * broad * 1.7 * fine * cos(g), c = (0.02 + 0.13 * r) * fine * sin(g); O.push(round(e[0] * l - e[1] * c), round(e[1] * l + e[0] * c)) } const far = 8, ah = this.front > 0 ? 1 : -1, X_ = e[0] * ah * 0.8 * fine, Y_ = e[1] * ah * 0.8 * fine, wide = [cl(box[0] + Math.floor(min(0, X_))), cl(box[1] + Math.floor(min(0, Y_))), cl(box[2] + ceil(max(0, X_))), cl(box[3] + ceil(max(0, Y_)))]; this._pass('roll', { ...B, uO: O, uAhead: ah, uFar: far,  uRoll: roll, uClose: close, uFlee: flee, ...F }, wide); const old = this.s[1].t; if (stick[0]) this._film('stick', { ...B, ...F, uA: old[0], uB: old[1], uIn: wide }) }
+      if (this.odd++ % 3 === 2) { if (stick[0]) this._lie(q); const O = [], F = { uOrg: [Math.floor(at[0]) - this.V / 2, Math.floor(at[1]) - this.V / 2], uStick: stick, uFilmA: this.film[0].t[0], uFilmB: this.film[0].t[1] }; for (let j = 0; j < 4; j++) { const r = Math.random(), g = Math.random() * 6.2832, l = (0.05 + 0.75 * r) * broad * 1.7 * fine * cos(g), c = (0.02 + 0.13 * r) * fine * sin(g); O.push(round(e[0] * l - e[1] * c), round(e[1] * l + e[0] * c)) } const far = 8, ah = this.front > 0 ? 1 : -1, X_ = e[0] * ah * 0.8 * fine, Y_ = e[1] * ah * 0.8 * fine, wide = [cl(box[0] + Math.floor(min(0, X_))), cl(box[1] + Math.floor(min(0, Y_))), cl(box[2] + ceil(max(0, X_))), cl(box[3] + ceil(max(0, Y_)))]; if (!this.no.roll) this._pass('roll', { ...B, uO: O, uAhead: ah, uFar: far,  uRoll: roll, uClose: close, uFlee: flee, ...F }, wide); const old = this.s[1].t; if (stick[0]) this._film('stick', { ...B, ...F, uA: old[0], uB: old[1], uIn: wide }) }
     }
     const F = this.fresh, L = this._box(x0 + (T[0] * d) / 2, y0 + (T[1] * d) / 2, long + d / 2 + 0.45); if (F && L[0] < F[2] && L[2] > F[0] && L[1] < F[3] && L[3] > F[1]) { const e = a === null ? T : [-sin(a), cos(a)]; this._top('stir', { uAt: [X(x0 + T[0] * d), X(y0 + T[1] * d)], uFrom: [X(x0), X(y0)], uEdge: e, uBlade: blade, uRimAt: [this.W / 2, 1e6], uAhead: this.front > 0 ? 1 : -1 }, L) }
     this.pen = [x0 + T[0] * d, y0 + T[1] * d]; { const q = a === null ? 0 : a; this._soft('work', { uAt: this.pen, uEdge: a === null ? T : [-sin(q), cos(q)], uSize: [w, w], uBlade: [long, broad, 0, 0] }, this.gl.MAX) }
   }
   /** The knife is lifted: what lies under it parts, and as much as the blade can hold stays on it. */
-  lift(a, tool = KNIFE) { this.held = null; if (!this.way || !this.pen) return; const [x, y] = this.pen, d = 0.0301 * (abs(sin(a)) + abs(cos(a))), T = [-sin(a), cos(a)]; if (tool.stick[0]) { this.odd = 2; this.stroke([x, y], [x + T[0] * d * this.front, y + T[1] * d * this.front], { ...tool, a, left: [0.9, 0.9, 0], roll: [0, 0, 0, 0.1], stick: [0.7, 0, 0.3] }) } this.way = 0; this.pen = null; this.held = null }
+  lift(a, tool = KNIFE) { this.held = null; if (!this.way || !this.pen) return; const [x, y] = this.pen, d = 0.0301 * (abs(sin(a)) + abs(cos(a))), T = [-sin(a), cos(a)]; if (tool.stick[0] && !this.no.film) { this.odd = 2; this.stroke([x, y], [x + T[0] * d * this.front, y + T[1] * d * this.front], { ...tool, a, left: [0.9, 0.9, 0], roll: [0, 0, 0, 0.1], stick: [0.7, 0, 0.3] }) } this.way = 0; this.pen = null; this.held = null }
   /** One more bit of rope: paint number k, so much of it (cubic centimetres), at x, y. */
   squeeze(k, volume, x, y, r = 0.36) {
     this.all[k] += volume; this.moved = 60; if (this.asked) this.asked[k] += volume

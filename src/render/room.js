@@ -20,7 +20,7 @@ const LEAVES = 'leaves', TAKEN = 2 // which taking of the pictures this is: brow
 export class Room {
   constructor(gl, size = '') { Object.assign(this, { gl, size, all: new Map(), line: Promise.resolve(), way: SAFARI ? 1 : 0, eye: gl.createFramebuffer() }); this.none = this._tex(1, 1, new Uint8Array([0, 0, 0])) }
   _tex(w, h, data) {
-    const { gl } = this, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGB8, w, h); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); if (ArrayBuffer.isView(data)) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGB, gl.UNSIGNED_BYTE, data); else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGB, gl.UNSIGNED_BYTE, data)
+    const { gl } = this, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGB8, w, h); gl.held = (gl.held || 0) + w * h * 4; gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); if (ArrayBuffer.isView(data)) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGB, gl.UNSIGNED_BYTE, data); else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGB, gl.UNSIGNED_BYTE, data)
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, w === h && w > 1 ? gl.REPEAT : gl.MIRRORED_REPEAT]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return { t, target: gl.TEXTURE_2D, w, h }
   }
   /** Sends for a picture and puts it into e.t. What gets lost on the way is sent for again: after a second and a half, after three, after six, and so on. wanted: whether anybody still needs it when it comes. */

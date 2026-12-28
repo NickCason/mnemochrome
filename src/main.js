@@ -1,5 +1,6 @@
 // The game. One looks at a color on the back of the palette, turns it over, and mixes it back from memory; loads the airbrush, sprays the bare half of a board, and pulls the paper off the other half. Is there a seam?
-import { KINDS, Pulse, context, compiled } from './gl/gl.js'
+import { KINDS, Pulse, carefully, context, compiled } from './gl/gl.js'
+import { Entry, told, way } from './gl/diary.js'
 import { Glass, KNIFE, SCRAPER, BROOM } from './paint/glass.js'
 import { Table } from './render/table.js'
 import { Card, CARD } from './render/card.js'
@@ -18,7 +19,8 @@ let canvas = document.getElementById('gl')
 const $ = (id) => document.getElementById(id), { min, max, hypot, sin, cos, exp, abs, sqrt, PI } = Math, ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t))
 /** A tablet or phone can run out of memory, and then the browser takes the graphics away or ends the page without a word. That is written down, and the next time the game asks for less: 0 all of it, 1 smaller pictures and fewer points, 2 the plain gray table. */
 const LEAN = 'mnemochrome.lean', lean = (() => { try { const n = JSON.parse(localStorage.getItem(LEAN)) || {}, crashed = n.boot && Date.now() - n.boot < 6e5; return { level: min(2, (Date.now() - (n.at || 0) < 864e5 ? n.level || 0 : 0) + (crashed ? 1 : 0)), at: crashed ? Date.now() : n.at || 0 } } catch { return { level: 0, at: 0 } } })(), note = (o) => { try { localStorage.setItem(LEAN, JSON.stringify(Object.assign(lean, o))) } catch {} }
-const BOARD = 46, SIZE = 0.82, still = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches // where the board lies on the table, seen from the palette; how large the tubes are
+const BOARD = 46, SIZE = 0.82, still = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches, gentle = way(touch && lean.level > 0) // where the board lies on the table, seen from the palette; how large the tubes are
+if (gentle > 1) lean.level = 2 // (see diary.js: how gently it goes about it this time)
 const HELD = touch ? 'Tap where you want a drop, hold for more. Tap beside the glass to put it back.' : 'Click where you want a drop, hold for more. Click beside the glass to put it back.'
 const GLEAMS = { pearl: 'Pearl changes with the light.', metal: 'Metal changes with the light.', glitter: 'It glitters when the light moves.', shift: 'It turns from violet to green with the light.', ember: 'It turns from gold to magenta with the light.', crazy: 'Two effects in one: it changes with the light.' }
 const ENOUGH = 0.05 // so much paint (cubic centimeters) covers the board; less paint is better, so little has to do
@@ -36,12 +38,12 @@ const shade = (parts) => { const l = look(parts); return hex(seen(l)[1]) } // a 
 class App {
   constructor(gl, P) {
     Object.assign(this, { gl, t: 0, s: 0, scale: 1, state: '', lean: [0, 0], to: [0, 0], cam: null, flip: 0, tubes: [], done: [], brush: { x: 14, y: 9, a: 0.5, lift: 1, press: 0, full: 0, sway: 0, on: 0 }, target: null, mine: null, looks: 0, ring: { x: 0, y: 0, r: 1.5, on: 0 }, light: 'day', lit: null, hover: null, noted: null, dawn: 1, shone: '', place: 'palette', sel: -1, small: '', finger: false, dragged: false, rush: 0, spent: 0, clock: 0, pair: ['day', 'day'], sound: new Sound(`${import.meta.env?.BASE_URL || '/'}kit.mp3?${CUT}`) }); if (kept.mute) this.sound.mute(true)
-    const small = min(innerWidth, innerHeight) < 600; this.glass = new Glass(gl, P.glass, 10.4, small ? 75 : 100); this.table = new Table(gl, canvas, P.table); this.card = new Card(gl, P.card); this.things = new Things(gl); this.knife = new Knife(this.glass)
+    const small = min(innerWidth, innerHeight) < 600; this.glass = new Glass(gl, P.glass, 10.4, gentle > 1 ? 50 : small ? 75 : 100); this.table = new Table(gl, canvas, P.table); this.card = new Card(gl, P.card); this.things = new Things(gl); this.knife = new Knife(this.glass)
     this.hands(); addEventListener('resize', () => (this.w = 0)); this.layout(); this.title()
   }
   // ---------------------------------------------------------------- where everything lies
   layout() {
-    const w = innerWidth, h = innerHeight, d = min(devicePixelRatio || 1, 2, sqrt((lean.level ? 1.9e6 : touch ? 3.4e6 : 9e6) / max(w * h, 1))) * this.scale; if (this.w === w && this.h === h && this.d === d) return; if (this.state === 'things' && this.w) this.split *= w / this.w
+    const w = innerWidth, h = innerHeight, d = min(devicePixelRatio || 1, 2, sqrt((gentle > 1 ? 1.2e6 : lean.level ? 1.9e6 : touch ? 3.4e6 : 9e6) / max(w * h, 1))) * this.scale; if (this.w === w && this.h === h && this.d === d) return; if (this.state === 'things' && this.w) this.split *= w / this.w
     const wide = w / h >= 1.12, turned = this.wide !== wide; Object.assign(this, { w, h, d, wide }); canvas.width = Math.round(w * d); canvas.height = Math.round(h * d)
     if (wide) { const Z = max(12.7, (24.8 * h) / w), W = (Z * w) / h, L = min(7, W - 19.2), s = (W - L - 17.6) / 2, b = (W - L - 14) / 2; this.at = { palette: { x: W / 2 - s - L - 5.9, y: 0, z: Z }, board: { x: BOARD + W / 2 - b - L - 7.4, y: 0, z: Z } }; this.words = { palette: [s, 1.35, L, Z - 1.3], board: [b, 1.35, L, Z - 1.3] }; this.cardAt = { x: BOARD, y: 0, a: 0 } }
     else { const W = max(11.3, (22.5 * w) / h), Z = (W * h) / w, m = (W - 10.4) / 2; this.at = { palette: { x: 0, y: 8.05 - Z / 2, z: Z }, board: { x: BOARD, y: 9.95 - Z / 2, z: Z } }; this.words = { palette: [m, 0.4, 10.4, 19.3], board: [m, 0.4, 10.4, 19.3] }; this.cardAt = { x: BOARD, y: 0, a: -PI / 2 } }
@@ -99,7 +101,7 @@ class App {
   go(state) { this.state = state; this.s = 0; document.body.dataset.state = state }
   travel(place) { this.place = place; this.trip = { from: { ...this.cam }, t: 0 }; this.put() }
   // ---------------------------------------------------------------- the title: it plays by itself until somebody takes over
-  title() { this.go('title'); this.form(); this.lay(['magenta', 'yellow', 'cerulean', 'white'], false); this.demo = 1; this.past(); this.say('Mnemochrome', torn() || WHAT, [[kept.n ? 'Go on' : 'Begin', this.round, 'main'], ...(kept.today?.[0] === day() || !kept.n ? [] : [['Today’s color', () => this.round(true)]]), ...(kept.n ? [['Ultra hard', () => this.round('ultra')]] : []), ...(kept.n > 1 ? [['Start over', this.over]] : [])]) }
+  title() { this.go('title'); this.form(); this.lay(['magenta', 'yellow', 'cerulean', 'white'], false); this.demo = gentle > 2 ? 0 : 1; this.past(); this.say('Mnemochrome', torn() || WHAT, [[kept.n ? 'Go on' : 'Begin', this.round, 'main'], ...(kept.today?.[0] === day() || !kept.n ? [] : [['Today’s color', () => this.round(true)]]), ...(kept.n ? [['Ultra hard', () => this.round('ultra')]] : []), ...(kept.n > 1 ? [['Start over', this.over]] : [])]) }
   /** One's own numbers: lately, and before. */
   form() { const T = $('tally'), l = form(kept.seams), n = kept.seams.length, k = kept.seams.filter((b) => b[1] < 1).length; T.hidden = !l; if (l) T.innerHTML = `<p>${n} colors so far, ${k || 'none'} without a seam. Lately:</p>` + this.numbers(l, 'before ') }
   numbers(l, word) { return `<ul>${l.map((x) => `<li${x.best ? ' class="best"' : x.better || (word === 'before ' && x.usual !== null && x.now < x.usual * 0.97) ? ' class="better"' : ''}><b>${x.write(x.now)}</b> ${x.unit}${x.usual === null ? '' : `<small>${word}${x.write(x.usual)}</small>`}</li>`).join('')}</ul>` }
@@ -313,16 +315,17 @@ async function newest() {
   try { await Promise.race([rest(1600), w.getRegistration().then((r) => r?.update().then(() => (r.installing || r.waiting ? Promise.race([change, rest(7000)]) : null)))]) } catch {} if (!came || sessionStorage.getItem('mnemochrome.new')) return; try { sessionStorage.setItem('mnemochrome.new', 1) } catch {} location.reload(); await new Promise(() => {})
 }
 let back = -1e9 // when somebody last came back to the page
+const T0 = Date.now(), left = () => document.hidden || (Date.now() - back < 8000 && back - T0 > 5000) // it lies in the background, or has only just come back from there
 document.addEventListener('visibilitychange', () => document.hidden || (back = Date.now())); const looked = () => document.hidden && new Promise((y) => { const f = () => document.hidden || (document.removeEventListener('visibilitychange', f), y()); document.addEventListener('visibilitychange', f) })
 /** The graphics card. A tablet does not always hand it out at once, for instance right after a page that used it has ended, and hardly to a page nobody is looking at. So it is asked again a few times, each time with a canvas of its own and for another kind. */
-let why = '' // what the browser itself says about it
+let why = '', kind = '' // what the browser itself says about it, and which kind it has given
 async function graphics() {
   for (let k = 0; k < 15; k++) {
     await looked()
     let gl = null
     canvas.addEventListener('webglcontextcreationerror', (e) => (why = e.statusMessage || why))
     try { gl = context(canvas, { kind: KINDS[k % 3] }) } catch (e) { why = String(e) }
-    if (gl && !gl.isContextLost()) return gl
+    if (gl && !gl.isContextLost()) { kind = KINDS[k % 3]; return gl }
     why ||= 'lost at once'
     if (k === 3) $('small').textContent = 'Waiting for the graphics.'
     await rest(k % 3 < 2 ? 60 : 300 + k * 260)
@@ -334,7 +337,7 @@ async function graphics() {
 }
 /** The browser has taken the graphics away. Once more from the beginning. With less, if it happened in the middle of the game; just as before, if the page lay in the background or has only just come back from there, because that is where tablets take it from everybody. The plain table only when it keeps happening soon after the start. */
 function again() {
-  const away = document.hidden || Date.now() - back < 8000; note(away ? { boot: 0 } : { level: max(lean.level, min(performance.now() < 180e3 ? 2 : 1, lean.level + 1)), at: Date.now(), boot: 0 })
+  const away = left(); note(away ? { boot: 0 } : { level: max(lean.level, min(performance.now() < 180e3 ? 2 : 1, lean.level + 1)), at: Date.now(), boot: 0 })
   try { if (window.app && !['title', 'clear', 'seam', 'things'].includes(app.state)) sessionStorage.setItem('mnemochrome.torn', 1) } catch {} setTimeout(() => location.reload(), 900)
 }
 /** A color was being mixed when that happened: whoever comes back to the title reads why. */
@@ -345,19 +348,22 @@ function refused() {
   note({ boot: 0 })
   // some have none at all, and no amount of trying again changes that; and on an iPad or iPhone dead graphics only come back when the app is really closed
   const small = /iP(ad|hone|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), at = `(WebGL 2, ${innerWidth} by ${innerHeight}, ${nr}${why ? ', ' + why.slice(0, 90) : ''})`
-  $('small').textContent = !window.WebGL2RenderingContext ? `This browser has no WebGL 2, and the paint is worked out with it. An iPad or iPhone needs version 15 or newer, and Lockdown Mode switched off for this page. (${nr})` : small ? `The graphics have stopped, and they only come back when the app is closed completely: swipe it away among the open apps, then open it again. ${at}` : `Your browser can’t reach the graphics right now. Closing other tabs and apps usually helps. ${at}`; $('acts').replaceChildren(b); document.addEventListener('visibilitychange', () => document.hidden || location.reload())
+  $('small').textContent = !window.WebGL2RenderingContext ? `This browser has no WebGL 2, and the paint is worked out with it. An iPad or iPhone needs version 15 or newer, and Lockdown Mode switched off for this page. (${nr})` : small ? `The graphics have stopped, and they only come back when the app is closed completely: swipe it away among the open apps, then open it again. If that is not enough, restart the device. ${at}` : `Your browser can’t reach the graphics right now. Closing other tabs and apps usually helps. ${at}`; $('acts').replaceChildren(b); if (small) $('small').after(Object.assign(document.createElement('div'), { id: 'told', innerHTML: told().map((l) => `<p>${l}</p>`).join('') })); document.addEventListener('visibilitychange', () => document.hidden || location.reload())
 }
 async function start() {
   // the words come first: on a slow machine the table takes a few seconds
   document.body.classList.add('room'); const first = Object.assign(Object.create(App.prototype), { scale: 1, tubes: [], place: 'palette' }); first.layout(); $('big').textContent = 'Mnemochrome'; $('small').textContent = WHAT; $('words').className = ''; const wait = setTimeout(() => ($('acts').textContent = 'Unpacking the tubes.'), 900)
   await Promise.race([document.fonts.load('640 40px Archivo'), new Promise((r) => setTimeout(r, 1500))]); await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)))
   await newest(); if (lean.level) first.layout(); note({ boot: Date.now() }); for (const [on, k] of [[window, 'pagehide'], [document, 'visibilitychange']]) on.addEventListener(k, () => (k === 'pagehide' || document.hidden) && note({ boot: 0 })); const gl = await graphics()                 // whoever puts it away has not seen it fall
-  if (!gl) { clearTimeout(wait); return refused() }
-  $('small').textContent = WHAT; canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (window.app) window.app.frame = () => {}; again() })
+  const log = new Entry({ way: gentle, level: lean.level, kind, held: 0 }); if (!gl) { clearTimeout(wait); log.done('refused'); return refused() }
+  let over = false; const stop = (how) => { if (over) return; over = true; log.done(left() ? 'away' : how); if (window.app) window.app.frame = () => {}; again() }
+  $('small').textContent = WHAT; canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); stop('event') })
   const P = { glass: Glass.programs(gl), table: Table.programs(gl), card: Card.programs(gl) }
   try { await Promise.all([compiled(Object.values(P).flatMap((x) => Object.values(x))), ...['620 90px Archivo', '400 34px Archivo'].map((f) => document.fonts.load(f))]) } catch (e) { if (gl.isContextLost()) return; throw e }
   const points = (innerWidth * min(devicePixelRatio || 1, 2)) / 24, room = new Room(gl, lean.level || points < 44 ? '-s' : touch ? '-m' : ''), there = lean.level < 2 && (await room.wait('palette', 'day', 9000)); if (gl.isContextLost()) return
-  const pulse = new Pulse(gl); if (!pulse.alive) return again() // stopped without a word, while everything was being set up
-  clearTimeout(wait); $('acts').textContent = ''; const app = (window.app = new App(gl, P)); setTimeout(() => note({ boot: 0 }), 20000); if (there) app.furnish(room); else { document.body.classList.remove('room'); document.body.classList.add('plain'); if (lean.level < 2) app.late = room } /* on a slow line it grows light with one of the next colors */ let last = performance.now(); const loop = (t) => { requestAnimationFrame(loop); const dt = min(0.05, (t - last) / 1000); app.passed = min(1, (t - last) / 1000); last = t; if (!pulse.beats(t)) { app.frame = pulse.beats = () => true; return again() } if (dt > 0) app.frame(dt) }; requestAnimationFrame(loop)
+  const pulse = new Pulse(gl); if (!pulse.alive) return stop('silent') // stopped without a word, while everything was being set up
+  const every = gentle && carefully(gl, pulse, (name, ms, ok) => { log.step(name, ms); if (!ok) stop('silent') })
+  for (const [on, k] of [[window, 'pagehide'], [document, 'visibilitychange']]) on.addEventListener(k, () => { if (k === 'pagehide' || document.hidden) log.done('away'); else if (!over) log.e.end = '' })
+  clearTimeout(wait); $('acts').textContent = ''; const app = (window.app = new App(gl, P)); setTimeout(() => note({ boot: 0 }), 20000); if (there) app.furnish(room); else { document.body.classList.remove('room'); document.body.classList.add('plain'); if (lean.level < 2) app.late = room } /* on a slow line it grows light with one of the next colors */ let last = performance.now(); const loop = (t) => { requestAnimationFrame(loop); const dt = min(0.05, (t - last) / 1000); app.passed = min(1, (t - last) / 1000); last = t; if (over) return; if (!pulse.beats(t)) return stop('silent'); if (dt > 0) { app.frame(dt); log.e.held = Math.round((gl.held || 0) / 1e6); log.picture(); if (every && log.e.t > 60) every(10); const { weighed, weight, all } = app.glass; if (weighed !== log.seen) { log.seen = weighed; const [is, was] = [weight, all].map((l) => l.reduce((a, b) => a + b, 0)); if (!(is < was * 1.5 + 0.3)) log.e.odd = `${is.toFixed(1)} for ${was.toFixed(1)}` } } }; requestAnimationFrame(loop)
 }
 start()

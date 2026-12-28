@@ -98,6 +98,7 @@ export class Program {
   }
   use(o) {
     if (!this.u) this.link()
+    this.gl.at = this.name // (who is drawing now)
     this.gl.useProgram(this.p)
     if (o) this.set(o)
     return this
@@ -117,7 +118,7 @@ export class Program {
 export class Pulse {
   constructor(gl) {
     const dot = gl.createRenderbuffer()
-    Object.assign(this, { gl, eye: gl.createFramebuffer(), b: gl.createBuffer(), px: new Uint8Array(4), n: 0, want: 0, missed: 0, next: 0, sync: null })
+    Object.assign(this, { gl, eye: gl.createFramebuffer(), b: gl.createBuffer(), px: new Uint8Array(4), n: 0, due: 0, missed: 0, next: 0, sync: null })
     gl.bindRenderbuffer(gl.RENDERBUFFER, dot)
     gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, 1, 1)
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.eye)
@@ -127,21 +128,21 @@ export class Pulse {
     gl.bufferData(gl.PIXEL_PACK_BUFFER, 4, gl.STREAM_READ)
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
   }
+  /** Draws the dot, and says how bright it is. */
   _dot() {
-    const { gl } = this
-    this.want = 40 + ((this.n++ * 37) % 200)
+    const { gl } = this, much = 40 + ((this.n++ * 37) % 200)
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.eye)
-    gl.clearColor(this.want / 255, 0, 0, 1)
+    gl.clearColor(much / 255, 0, 0, 1)
     gl.clear(gl.COLOR_BUFFER_BIT)
+    return much
   }
   /** Right now, whatever it takes: for the start, when nobody waits for a picture yet. */
   get alive() {
-    const { gl, px } = this
-    this._dot()
+    const { gl, px } = this, much = this._dot()
     px.fill(0)
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-    return Math.abs(px[0] - this.want) < 2
+    return Math.abs(px[0] - much) < 2
   }
   /** Once in every picture; nothing ever waits for it. now: in milliseconds. Says no after two dots in a row that never came. */
   beats(now) {
@@ -155,13 +156,13 @@ export class Pulse {
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.b)
       if (s !== gl.TIMEOUT_EXPIRED) gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px)
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
-      this.missed = Math.abs(px[0] - this.want) < 2 ? 0 : this.missed + 1
+      this.missed = Math.abs(px[0] - this.due) < 2 ? 0 : this.missed + 1
       if (this.missed) this.next = now + 400
       return this.missed < 2
     }
     if (now < this.next) return true
     this.next = now + 2500
-    this._dot()
+    this.due = this._dot()
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.b)
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, 0)
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
@@ -170,6 +171,29 @@ export class Pulse {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     return true
   }
+}
+
+/**
+ * Carefully: nothing new is drawn before the last drawing is really done, and after each one it is asked whether the card is still there. tell: gets the name of the program, how long it took in milliseconds, and whether the card is still there.
+ * Gives a switch: once it has gone well for a while, only every so many drawings are waited for.
+ */
+export function carefully(gl, pulse, tell) {
+  const { bindFramebuffer, enable, disable, drawArrays } = gl
+  let into = null, cut = false, every = 1, n = 0
+  gl.bindFramebuffer = (t, f) => { into = f; bindFramebuffer.call(gl, t, f) }
+  gl.enable = (c) => { if (c === gl.SCISSOR_TEST) cut = true; enable.call(gl, c) }
+  gl.disable = (c) => { if (c === gl.SCISSOR_TEST) cut = false; disable.call(gl, c) }
+  gl.drawArrays = (...a) => {
+    const t = performance.now(), was = into
+    drawArrays.apply(gl, a)
+    if (++n % every) return
+    if (cut) disable.call(gl, gl.SCISSOR_TEST)
+    const ok = pulse.alive
+    gl.bindFramebuffer(gl.FRAMEBUFFER, was)
+    if (cut) enable.call(gl, gl.SCISSOR_TEST)
+    tell(gl.at, performance.now() - t, ok)
+  }
+  return (k) => (every = k)
 }
 
 /** Waits until the browser has compiled them all, and leaves the page alone meanwhile. Whatever asks the card a question before that has to wait for every one of them. */
@@ -192,6 +216,7 @@ const FORMATS = {
   rgba32f: ['RGBA32F', 'RGBA', 'FLOAT']
 }
 
+const BYTES = { r8: 1, rg8: 2, rgba8: 4, srgba8: 4, r16f: 2, rg16f: 4, rgba16f: 8, r11f: 4, r32f: 4, rg32f: 8, rgba32f: 16 }
 /** opts: linear, repeat, mips, data, d (depth: a 3D texture) */
 export function texture(gl, w, h, format, opts = {}) {
   const [i, f, t] = FORMATS[format].map((n) => gl[n]),
@@ -199,6 +224,7 @@ export function texture(gl, w, h, format, opts = {}) {
     tex = { t: gl.createTexture(), target, w, h, d: opts.d || 0, format }
   gl.bindTexture(target, tex.t)
   const levels = opts.mips ? Math.floor(Math.log2(Math.max(w, h))) + 1 : 1
+  gl.held = (gl.held || 0) + w * h * (opts.d || 1) * (opts.mips ? 1.33 : 1) * BYTES[format] // (how much it holds, in bytes)
   if (opts.d) gl.texStorage3D(target, levels, i, w, h, opts.d)
   else gl.texStorage2D(target, levels, i, w, h)
   if (opts.data) gl.texSubImage2D(target, 0, 0, 0, w, h, f, t, opts.data)

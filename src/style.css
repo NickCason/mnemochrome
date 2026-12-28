@@ -7,6 +7,8 @@ html, body { height: 100%; overflow: hidden; background: #150e0a; color: #0c0c0c
 #words.gone > * { opacity: 0; }
 #big { font-size: clamp(30px, calc(var(--w) * 0.155), 76px); font-weight: 640; font-stretch: 96%; line-height: 0.98; letter-spacing: -0.022em; margin-bottom: 0.42em; text-wrap: balance; }
 #small { max-width: 34ch; text-wrap: pretty; }
+#told { margin-top: 1.1em; max-width: 62ch; font-size: 13px; line-height: 1.35; opacity: 0.8; }
+#told p { margin: 0 0 0.35em; }
 #acts { position: absolute; left: var(--x); top: var(--b); width: var(--w); display: flex; flex-direction: column; align-items: flex-start; gap: 11px; }
 /* on a phone held upright: words above, tubes below, buttons at the very bottom */
 .tall #big { font-size: clamp(25px, 8.2vw, 46px); margin-bottom: 0.2em; }

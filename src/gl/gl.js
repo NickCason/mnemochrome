@@ -174,26 +174,39 @@ export class Pulse {
 }
 
 /**
- * Carefully: nothing new is drawn before the last drawing is really done, and after each one it is asked whether the card is still there. tell: gets the name of the program, how long it took in milliseconds, and whether the card is still there.
- * Gives a switch: once it has gone well for a while, only every so many drawings are waited for.
+ * Carefully: nothing new begins before the last thing the card was asked for is really done, and after each one it is asked whether the card is still there. tell: gets what it was, how long it took in milliseconds, and whether the card is still there.
+ * look: gives a way to ask at any other moment; the middle of the picture, as it is drawn, comes with it. every: once it has gone well for a while, only every so many drawings are waited for.
  */
 export function carefully(gl, pulse, tell) {
-  const { bindFramebuffer, enable, disable, drawArrays } = gl
-  let into = null, cut = false, every = 1, n = 0
-  gl.bindFramebuffer = (t, f) => { into = f; bindFramebuffer.call(gl, t, f) }
-  gl.enable = (c) => { if (c === gl.SCISSOR_TEST) cut = true; enable.call(gl, c) }
-  gl.disable = (c) => { if (c === gl.SCISSOR_TEST) cut = false; disable.call(gl, c) }
-  gl.drawArrays = (...a) => {
-    const t = performance.now(), was = into
-    drawArrays.apply(gl, a)
-    if (++n % every) return
-    if (cut) disable.call(gl, gl.SCISSOR_TEST)
+  const raw = {}, own = ['bindFramebuffer', 'enable', 'disable', 'drawArrays', 'clear', 'texImage2D', 'texSubImage2D', 'generateMipmap', 'readPixels']
+  for (const k of own) raw[k] = gl[k]
+  let into = null, cut = false, every = 1, n = 0, asks = false
+  const look = (name, t = performance.now()) => {
+    if (asks) return
+    asks = true
+    const was = into
+    if (cut) raw.disable.call(gl, gl.SCISSOR_TEST)
     const ok = pulse.alive
-    gl.bindFramebuffer(gl.FRAMEBUFFER, was)
-    if (cut) enable.call(gl, gl.SCISSOR_TEST)
-    tell(gl.at, performance.now() - t, ok)
+    raw.bindFramebuffer.call(gl, gl.FRAMEBUFFER, (into = was))
+    if (cut) raw.enable.call(gl, gl.SCISSOR_TEST)
+    asks = false
+    tell(name, performance.now() - t, ok)
   }
-  return (k) => (every = k)
+  gl.bindFramebuffer = (t, f) => { into = f; raw.bindFramebuffer.call(gl, t, f) }
+  gl.enable = (c) => { if (c === gl.SCISSOR_TEST) cut = true; raw.enable.call(gl, c) }
+  gl.disable = (c) => { if (c === gl.SCISSOR_TEST) cut = false; raw.disable.call(gl, c) }
+  for (const [k, name] of [['drawArrays'], ['clear', 'clear'], ['texImage2D', 'upload'], ['texSubImage2D', 'upload'], ['generateMipmap', 'mips'], ['readPixels', 'read']]) gl[k] = (...a) => {
+    const t = performance.now(), r = raw[k].apply(gl, a)
+    if (k === 'readPixels' && !ArrayBuffer.isView(a[6])) return r // (into a buffer that is still bound: nobody can look at anything now)
+    if (!asks && ++n % every === 0) look(name || gl.at, t)
+    return r
+  }
+  return {
+    look,
+    relax: (k) => (every = k),
+    /** The color in the middle of what is on the canvas right now. */
+    middle() { const px = new Uint8Array(4), was = into; raw.bindFramebuffer.call(gl, gl.FRAMEBUFFER, null); raw.readPixels.call(gl, gl.drawingBufferWidth >> 1, gl.drawingBufferHeight >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); raw.bindFramebuffer.call(gl, gl.FRAMEBUFFER, was); return [px[0], px[1], px[2]] }
+  }
 }
 
 /** Waits until the browser has compiled them all, and leaves the page alone meanwhile. Whatever asks the card a question before that has to wait for every one of them. */

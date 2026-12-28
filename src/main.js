@@ -1,6 +1,6 @@
 // The game. One looks at a color on the back of the palette, turns it over, and mixes it back from memory; loads the airbrush, sprays the bare half of a board, and pulls the paper off the other half. Is there a seam?
 import { KINDS, Pulse, carefully, context, compiled } from './gl/gl.js'
-import { Entry, told, way } from './gl/diary.js'
+import { Entry, enough, told, way } from './gl/diary.js'
 import { Glass, KNIFE, SCRAPER, BROOM } from './paint/glass.js'
 import { Table } from './render/table.js'
 import { Card, CARD } from './render/card.js'
@@ -356,14 +356,14 @@ async function start() {
   await Promise.race([document.fonts.load('640 40px Archivo'), new Promise((r) => setTimeout(r, 1500))]); await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)))
   await newest(); if (lean.level) first.layout(); note({ boot: Date.now() }); for (const [on, k] of [[window, 'pagehide'], [document, 'visibilitychange']]) on.addEventListener(k, () => (k === 'pagehide' || document.hidden) && note({ boot: 0 })); const gl = await graphics()                 // whoever puts it away has not seen it fall
   const log = new Entry({ way: gentle, level: lean.level, kind, held: 0 }); if (!gl) { clearTimeout(wait); log.done('refused'); return refused() }
-  let over = false; const stop = (how) => { if (over) return; over = true; log.done(left() ? 'away' : how); if (window.app) window.app.frame = () => {}; again() }
+  let over = false; const stop = (how) => { if (over) return; over = true; log.done(left() ? 'away' : how); if (window.app) window.app.frame = () => {}; if (enough()) { clearTimeout(wait); document.body.classList.remove('room', 'plain'); return refused() } again() }
   $('small').textContent = WHAT; canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); stop('event') })
   const P = { glass: Glass.programs(gl), table: Table.programs(gl), card: Card.programs(gl) }
   try { await Promise.all([compiled(Object.values(P).flatMap((x) => Object.values(x))), ...['620 90px Archivo', '400 34px Archivo'].map((f) => document.fonts.load(f))]) } catch (e) { if (gl.isContextLost()) return; throw e }
   const points = (innerWidth * min(devicePixelRatio || 1, 2)) / 24, room = new Room(gl, lean.level || points < 44 ? '-s' : touch ? '-m' : ''), there = lean.level < 2 && (await room.wait('palette', 'day', 9000)); if (gl.isContextLost()) return
   const pulse = new Pulse(gl); if (!pulse.alive) return stop('silent') // stopped without a word, while everything was being set up
-  const every = gentle && carefully(gl, pulse, (name, ms, ok) => { log.step(name, ms); if (!ok) stop('silent') })
+  const care = gentle && carefully(gl, pulse, (name, ms, ok) => { if (over) return; log.step(name, ms); if (!ok) stop('silent') })
   for (const [on, k] of [[window, 'pagehide'], [document, 'visibilitychange']]) on.addEventListener(k, () => { if (k === 'pagehide' || document.hidden) log.done('away'); else if (!over) log.e.end = '' })
-  clearTimeout(wait); $('acts').textContent = ''; const app = (window.app = new App(gl, P)); setTimeout(() => note({ boot: 0 }), 20000); if (there) app.furnish(room); else { document.body.classList.remove('room'); document.body.classList.add('plain'); if (lean.level < 2) app.late = room } /* on a slow line it grows light with one of the next colors */ let last = performance.now(); const loop = (t) => { requestAnimationFrame(loop); const dt = min(0.05, (t - last) / 1000); app.passed = min(1, (t - last) / 1000); last = t; if (over) return; if (!pulse.beats(t)) return stop('silent'); if (dt > 0) { app.frame(dt); log.e.held = Math.round((gl.held || 0) / 1e6); log.picture(); if (every && log.e.t > 60) every(10); const { weighed, weight, all } = app.glass; if (weighed !== log.seen) { log.seen = weighed; const [is, was] = [weight, all].map((l) => l.reduce((a, b) => a + b, 0)); if (!(is < was * 1.5 + 0.3)) log.e.odd = `${is.toFixed(1)} for ${was.toFixed(1)}` } } }; requestAnimationFrame(loop)
+  clearTimeout(wait); $('acts').textContent = ''; const app = (window.app = new App(gl, P)); setTimeout(() => note({ boot: 0 }), 20000); if (there) app.furnish(room); else { document.body.classList.remove('room'); document.body.classList.add('plain'); if (lean.level < 2) app.late = room } /* on a slow line it grows light with one of the next colors */ let last = performance.now(); const loop = (t) => { requestAnimationFrame(loop); const dt = min(0.05, (t - last) / 1000); app.passed = min(1, (t - last) / 1000); last = t; if (over) return; if (!care && !pulse.beats(t)) return stop('silent'); if (care && log.e.t < 60) care.look('showing'); if (over) return; if (dt > 0) { app.frame(dt); if (care && log.e.t < 60) log.color(care.middle()); log.e.held = Math.round((gl.held || 0) / 1e6); log.picture(); if (care && log.e.t > 60) care.relax(10); const { weighed, weight, all } = app.glass; if (weighed !== log.seen) { log.seen = weighed; const [is, was] = [weight, all].map((l) => l.reduce((a, b) => a + b, 0)); if (!(is < was * 1.5 + 0.3)) log.e.odd = `${is.toFixed(1)} for ${was.toFixed(1)}` } } }; requestAnimationFrame(loop)
 }
 start()

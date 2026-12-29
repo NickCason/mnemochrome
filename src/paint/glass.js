@@ -156,7 +156,7 @@ export class Glass {
     this.weighed = (this.weighed || 0) + 1; this.tall = most / FIELD ** 2; this.weight = is; this.off = off;            // tall: how high it lies where it lies highest
     this.stuck = this.asked.map((v, i) => max(0, v - is[i]))                         // (what is missing sticks to the knife)
   }
-  clear() { this.gen++; const { gl } = this; for (const s of [...this.s, ...this.film, ...this.top, { f: this.workF }]) { bind(gl, s.f); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT) } this.all.fill(0); this.off.fill(0); this.stuck.fill(0); this.last = this.live = this.fresh = this.lastTop = null; this.moved = 0; this.touched = undefined; this.dirty = true }
+  clear() { this.gen++; this.held = null; const { gl } = this; for (const s of [...this.s, ...this.film, ...this.top, { f: this.workF }]) { bind(gl, s.f); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT) } this.all.fill(0); this.off.fill(0); this.stuck.fill(0); this.last = this.live = this.fresh = this.lastTop = null; this.moved = 0; this.touched = undefined; this.dirty = true }
   /** Runs one of the programs on the part of the field it can change: [x0, y0, x1, y1] in cells, or all of it. The two pictures take turns; whatever the last program changed is drawn once more, so that the other picture catches up. */
   _pass(name, set, box = null) {
     const { gl, W } = this, B = box || [0, 0, W, W], l = this.last, x0 = l ? min(l[0], B[0]) : B[0], y0 = l ? min(l[1], B[1]) : B[1], x1 = l ? max(l[2], B[2]) : B[2], y1 = l ? max(l[3], B[3]) : B[3], [s, d] = this.s

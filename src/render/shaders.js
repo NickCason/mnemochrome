@@ -106,11 +106,12 @@ void main(){vec2 p0=x-uGlass.xy,l=uTo;vec3 h0=onto(p0);vec4 c0=texelFetch(uGroun
   vec2 g=h0.xy;float d=box(g,uGlass.zw,.35),in_=smoothstep(uPx,-uPx,d*h0.z);
   // up: the palette is off the table. lies: what one sees here is not on it but on the table, where it stays while the palette turns over
   bool up=uFlip.y>.002,lies=false;float hit=0.;
+  // what lies there as seen without its flakes, how much of it covers the ground, how bright it is; and the flakes in it. They are worked out in one place for both sides, or the program would hold all of that twice and be slower to start
+  vec3 bare=vec3(0.),N=vec3(0.,0.,1.),how=vec3(0.);float much=0.,lit=1.,gain=1.,stir=0.;Gleam G=Gleam(vec3(0.),vec3(0.),vec3(0.),vec4(0.));
   // the other side: the colour, laid on behind the glass up to its bevel. As long as one sees it one sees no paint, not on the table either
-  if(uFlip.x<=0.){float on=smoothstep(uPx,-uPx,box(g,uGlass.zw-.48,.14)*h0.z);if(on>0.){float dip=noise(g*26.)-noise(g*26.+.18);vec3 b=uBack*(1.+.05*dip);
-      Gleam G=Gleam(uBackF,uBackM,uBackB,uBackG);if(gleams(G))b+=flakes(G,normalize(vec3((g*vec2(-1.,1.)-vec2(-1.6,1.2))*.045+vec2(uFlip.y*.9,0.),1.)),g,0.);
-      b+=.010*window(normalize(vec3((g-vec2(-uGlass.z*.55,uGlass.w*.5))*vec2(.10,.10)+vec2(-.30+uFlip.y*.8,.32),1.)),.06)+uFlip.y*.10*window(normalize(vec3(g*.05+vec2(uFlip.y-.55,.1),1.)),.12);c=mix(c,b*(1.02+.010*dot(p0,l))*(1.-.42*uFlip.y),on);}
-    o=vec4(screen(c*fall(x)*mix(dark,1.,c0.a))+(hash(gl_FragCoord.xy+fract(uT))-.5)/255.,1.);return;}
+  if(uFlip.x<=0.){float on=smoothstep(uPx,-uPx,box(g,uGlass.zw-.48,.14)*h0.z);if(on>0.){float dip=noise(g*26.)-noise(g*26.+.18);G=Gleam(uBackF,uBackM,uBackB,uBackG);N=normalize(vec3((g*vec2(-1.,1.)-vec2(-1.6,1.2))*.045+vec2(uFlip.y*.9,0.),1.));
+      bare=uBack*(1.+.05*dip)+.010*window(normalize(vec3((g-vec2(-uGlass.z*.55,uGlass.w*.5))*vec2(.10,.10)+vec2(-.30+uFlip.y*.8,.32),1.)),.06)+uFlip.y*.10*window(normalize(vec3(g*.05+vec2(uFlip.y-.55,.1),1.)),.12);much=on;lit=(1.02+.010*dot(p0,l))*(1.-.42*uFlip.y);}}
+  else{
   if(d<0.)c+=in_*.013*window(normalize(vec3((g-vec2(-uGlass.z*.55,uGlass.w*.5))*vec2(.10,.10)+vec2(-.30,.32),1.)),.06);                                     // the window, faint in the glass
   // while the palette turns over, the paint stands off it: the look goes down through it until it meets the surface
   if(uFlip.y>.002){float K=max(uFlip.w*uFlip.x+p0.x*uFlip.y,.12*uFlip.w);vec2 per=clamp(vec2(uFlip.w*uFlip.y-p0.x*uFlip.x,-p0.y)/K,-7.,7.);float n=1.25,was=0.;for(int i=0;i<52;i++){float z=1.25*(1.-float(i+1)/52.),h=textureLod(uHigh,(h0.xy+per*z)/uSize+.5,0.).x*step(beyond(h0.xy+per*z),0.)-z;if(hit<.5){if(h>=0.&&h+z>.0006){hit=1.;n=z+(1.25/52.)*h/max(h-was,1e-4);}else was=h;}}
@@ -131,14 +132,14 @@ void main(){vec2 p0=x-uGlass.xy,l=uTo;vec3 h0=onto(p0);vec4 c0=texelFetch(uGroun
       if(uFlip.y>.001&&!lies)nn=normalize(vec3(nn.x*uFlip.x-nn.z*uFlip.y,nn.y,max(nn.x*uFlip.y+nn.z*uFlip.x,.08)));                 // (it is turned with the palette, and mirrors the window from another side)
       // the shadow a heap throws down to the right, softer the farther away
       float sh=0.;for(int i=1;i<5;i++){float k=float(i)*.13;sh=max(sh,textureLod(uLow,u+l*k/uSize,0.).x*(1.-.10*float(i))-H.x-k*.42);}float shade=1.-.55*smoothstep(0.,.16,sh);
-      Coat laid=coat(a,b,mix(uWood,.52,in_)*(1.-.4*smoothstep(0.,.8,under)));float hides=laid.hides;Gleam gl=laid.m;vec3 p=laid.c;float wet=smoothstep(.0008,.0045,H.x);
+      Coat laid=coat(a,b,mix(uWood,.52,in_)*(1.-.4*smoothstep(0.,.8,under)));vec3 p=laid.c;float wet=smoothstep(.0008,.0045,H.x);
       // light on the paint: what faces the window is brighter, hollows are darker
       vec3 L=normalize(vec3(l,1.05));float lam=max(0.,dot(nn,L))/L.z,hollow=clamp(1.+(H.x-hl)*2.2,.62,1.12);
       vec3 v=normalize(vec3((uView.xy-x)*.012,1.)),r=reflect(-v,nn);float fr=.04+.96*pow(1.-max(0.,dot(nn,v)),5.),kink=clamp(length(fwidth(nn.xy))*2.2-.10,0.,1.),rough=.045+.30*kink;                  // where the surface bends within one point of the picture, the glint spreads: else it would break into dots
       vec3 q=p*mix(1.,mix(.30,1.,lam)*hollow,.80)*mix(1.,shade,.8);q+=fr*(window(r,rough)*15.*(1.-.86*kink)+window(r,.22)*1.6+around(r)*4.)*mix(1.,shade,.6);
-      if(gleams(gl))q+=flakes(gl,nn,g,floor(H.x*22.),vec3(H.x,hl,1.))*mix(1.,shade,.7);
-      c=mix(c,q*mix(shadow(p0,d),1.,in_)*(lies?1.:1.-.38*abs(uFlip.y)),wet);
+      G=laid.m;N=nn;how=vec3(H.x,hl,1.);stir=floor(H.x*22.);gain=mix(1.,shade,.7);bare=q;much=wet;lit=mix(shadow(p0,d),1.,in_)*(lies?1.:1.-.38*abs(uFlip.y));
     }
-  }
+  }}
+  if(much>0.){if(gleams(G))bare+=flakes(G,N,g,stir,how)*gain;c=mix(c,bare*lit,much);}
   o=vec4(screen(c*fall(x)*mix(dark,1.,max(c0.a,hit>.5?1.:0.)))+(hash(gl_FragCoord.xy+fract(uT))-.5)/255.,1.);
 }`

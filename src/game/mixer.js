@@ -8,15 +8,16 @@ export const GROUPS = [
 ]
 export const SOUNDS = Object.fromEntries(GROUPS.flatMap((g) => Object.entries(g.all).map(([k, [name, dab]]) => [k, { name, dab, group: g.key }])))
 /** Whole mixtures to begin with. The first is how the game sounds when nobody has touched anything. */
-const REST = { light: 50, tubes: 50, spray: 50, tape: 50, cloth: 50, flip: 50, notes: 50, buttons: 50 }
+/** How loud all of it is by itself, and how much finer the scale is for what one stirs and for the room than for the tools: these should be soft, and small steps count. */
+const LOUD = 40, FINE = 3.2, REST = { tubes: 50, spray: 50, tape: 50, cloth: 50, flip: 50, notes: 50, buttons: 50 }
 export const MIXES = {
-  house: ['House blend', { pearl: 2, shift: 1 }, { ...REST, glide: 24, lotion: 41, spoon: 32 }],
-  buttery: ['Buttery', { yellow: 2, white: 1.6 }, { ...REST, butter: 48, cream: 40, glide: 22, spoon: 26 }],
-  scrape: ['Scraping', { ochre: 1, gold: 1.4, orange: 0.25, white: 0.5 }, { ...REST, putty: 46, sand: 30, steel: 26, lotion: 26, tap: 38 }],
-  gooey: ['Gooey', { lemon: 1, viridian: 0.6, glitter: 0.6 }, { ...REST, slime: 44, squelch: 34, foam: 30, glide: 18, clink: 30 }],
-  glassy: ['Glassy', { holo: 3, cerulean: 0.12 }, { ...REST, plate: 40, razor: 26, lotion: 34, wine: 40, spoon: 34, bell: 26 }],
-  rainy: ['Rainy day', { phthalo: 0.3, white: 1.6, silver: 1 }, { ...REST, light: 0, glide: 24, cream: 42, tap: 28, rain: 52, clock: 28 }],
-  fireside: ['Fireside', { orange: 1.6, red: 0.6, gold: 1 }, { ...REST, light: 0, glide: 20, butter: 42, cup: 34, fire: 52, purr: 44 }],
+  house: ['House blend', { pearl: 2, shift: 1 }, { ...REST, light: 67, glide: 48, plate: 42, razor: 16, steel: 19, lotion: 22, cream: 45, butter: 22, foam: 29, paste: 35, slime: 45, slab: 6, clink: 6, tap: 42, spoon: 42, wine: 13, key: 16, fire: 29, clock: 19, sea: 42, cafe: 35 }],
+  buttery: ['Buttery', { yellow: 2, white: 1.6 }, { ...REST, butter: 66, cream: 56, glide: 34, spoon: 36, light: 50 }],
+  scrape: ['Scraping', { ochre: 1, gold: 1.4, orange: 0.25, white: 0.5 }, { ...REST, putty: 72, sand: 46, steel: 40, lotion: 40, tap: 44, light: 50 }],
+  gooey: ['Gooey', { lemon: 1, viridian: 0.6, glitter: 0.6 }, { ...REST, slime: 68, squelch: 52, foam: 46, glide: 30, clink: 36, light: 50 }],
+  glassy: ['Glassy', { holo: 3, cerulean: 0.12 }, { ...REST, plate: 62, razor: 40, lotion: 54, wine: 44, spoon: 44, bell: 28, light: 50 }],
+  rainy: ['Rainy day', { phthalo: 0.3, white: 1.6, silver: 1 }, { ...REST, glide: 40, cream: 66, tap: 34, rain: 62, clock: 26 }],
+  fireside: ['Fireside', { orange: 1.6, red: 0.6, gold: 1 }, { ...REST, glide: 32, butter: 64, cup: 38, fire: 62, purr: 54 }],
   dice: ['Surprise', { ember: 2, violet: 0.1 }, null]
 }
 /** All dabs, in the order in which they stand on public/dabs.webp (tools/dabs/make.mjs). */
@@ -26,18 +27,18 @@ export const DABS = [...Object.entries(MIXES).map(([k, [, dab]]) => [k, dab]), .
 export class Blend {
   /** kept: { is, v, come, around, mix } as it was saved, or nothing. */
   constructor(kept) { this.now = {}; this.t = 0; this.held = null; this.load(kept); for (const k in SOUNDS) this.now[k] = this._to(k) }
-  load(kept) { const k = kept || {}, is = {}; for (const [n, v] of Object.entries(k.is || MIXES.house[2])) if (SOUNDS[n] && v > 0) is[n] = Math.min(100, +v || 0); Object.assign(this, { is, v: k.v ?? 50, come: !!k.come, around: !!k.around, mix: k.is ? k.mix || '' : 'house' }) }
+  load(kept) { const k = kept || {}, is = {}; for (const [n, v] of Object.entries(k.is || MIXES.house[2])) if (SOUNDS[n] && v > 0) is[n] = Math.min(100, Math.round((+v || 0) * (k.is && !k.s && SOUNDS[n].group !== 'rest' ? FINE : 1))); Object.assign(this, { is, v: k.v ?? LOUD, come: !!k.come, around: !!k.around, mix: k.is ? k.mix || '' : 'house' }) }
   /** As it is written down; nothing at all while it is the way the game comes. */
-  save() { const { is, v, come, around, mix } = this; return mix === 'house' && v === 50 && !come && !around ? undefined : { is: { ...is }, v, come, around, mix } }
+  save() { const { is, v, come, around, mix } = this; return mix === 'house' && v === LOUD && !come && !around ? undefined : { is: { ...is }, v, come, around, mix, s: 1 } } // (s: written down on the finer scale)
   get(k) { return this.is[k] || 0 }
   set(k, v) { v = Math.round(Math.max(0, Math.min(100, v))); if (v) this.is[k] = v; else delete this.is[k]; this.mix = '' }
   /** One of the whole mixtures. What has nothing to do with stirring stays as somebody has set it. */
   take(name) {
-    let is = MIXES[name][2]; if (!is) { const some = (g, n) => { const l = Object.keys(GROUPS.find((x) => x.key === g).all).filter((k) => k !== 'light'), o = []; while (o.length < n) o.push(l.splice(Math.floor(Math.random() * l.length), 1)[0]); return o }, r = (a, b) => Math.round(a + Math.random() * (b - a)); is = { ...REST, light: 0 }; for (const k of some('blade', r(1, 2))) is[k] = r(18, 40); for (const k of some('paint', r(1, 3))) is[k] = r(28, 52); for (const k of some('glass', r(1, 3))) is[k] = r(28, 46); for (const k of some('room', r(0, 2))) is[k] = r(36, 58) }
+    let is = MIXES[name][2]; if (!is) { const some = (g, n) => { const l = Object.keys(GROUPS.find((x) => x.key === g).all).filter((k) => k !== 'light'), o = []; while (o.length < n) o.push(l.splice(Math.floor(Math.random() * l.length), 1)[0]); return o }, r = (a, b) => Math.round(a + Math.random() * (b - a)); is = { ...REST }; for (const k of some('blade', r(1, 3))) is[k] = r(26, 52); for (const k of some('paint', r(2, 4))) is[k] = r(34, 62); for (const k of some('glass', r(1, 3))) is[k] = r(24, 46); for (const k of some('room', r(0, 2))) is[k] = r(34, 58) }
     const rest = {}; for (const k in SOUNDS) if (SOUNDS[k].group === 'rest') rest[k] = this.get(k); this.is = { ...is, ...rest }; for (const k in this.is) if (!this.is[k]) delete this.is[k]; this.mix = name
   }
-  /** Half way up a sound is as loud as it was cut, at the top four times that. */
-  _to(k) { return (this.get(k) / 50) ** 2 }
+  /** Twice as far up is four times as loud. */
+  _to(k) { return (this.get(k) / (SOUNDS[k].group === 'rest' ? 50 : 50 * FINE)) ** 2 }
   /** come: every sound swells and fades by itself, each in its own time. */
   step(dt) {
     this.t += dt; let i = 0

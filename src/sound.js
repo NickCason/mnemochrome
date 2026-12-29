@@ -3,7 +3,7 @@
 import { CUT_MORE, KIT, MORE, NOTE } from './game/kit.js'
 const { max, min, random, floor } = Math, any = (a, b) => a + random() * (b - a), CHORD = { D3: 146.83, A3: 220, D4: 293.66, E4: 329.63, F4: 349.23, 'F#4': 369.99, A4: 440, B4: 493.88, D5: 587.33, 'F#5': 739.99, A5: 880, D6: 1174.66 }
 /** How loud each is next to the stirring, which is what one hears most and what everything else goes by: tubes and airbrush a little above it, the palette, the cloth and the tools too, the tape and the notes at the end clearly, birds, tube and candle far below. (Every one of them recorded by itself and compared as an ear hears it.) */
-const LEVEL = { squirt: 0.22, drop: 0.24, foil: 0.6, land: 0.45, cloth: 0.2, squeak: 0.2, tool: 0.26, edge: 0.3, spray: 0.21, tape: 0.3, key: 0.3, bowl: 0.34, match: 0.42, clink: 0.5, birds: 0.14, hum: 0.3, crackle: 0.18 }, LOW = 0.45
+const LEVEL = { squirt: 0.034, drop: 0.044, foil: 0.11, land: 0.075, cloth: 0.034, squeak: 0.034, tool: 0.042, edge: 0.048, spray: 0.085, tape: 0.10, key: 0.062, bowl: 0.07, match: 0.08, clink: 0.1, switch: 0.6, birds: 0.14, hum: 0.3, crackle: 0.18 }, LOW = 0.075
 /** Which dab on the sound panel each of them belongs to. */
 const PART = { squirt: 'tubes', drop: 'tubes', foil: 'tubes', spray: 'spray', tape: 'tape', cloth: 'cloth', squeak: 'cloth', land: 'flip', key: 'notes', bowl: 'notes', switch: 'buttons', tool: 'buttons', edge: 'buttons', match: 'buttons', clink: 'buttons' }
 const COUNT = {}, count = (l) => { for (const k in l) { const n = k.replace(/\d+$/, ''); if (n !== k) COUNT[n] = (COUNT[n] || 0) + 1 } }; count(KIT)
@@ -82,7 +82,7 @@ export class Sound {
   better(at = 0) { const N = CHORD; this.note(N.A5, 0.12, at, 0.2); this.note(N.D6, 0.12, at + 0.09, -0.1) }
   welcome(at = 0) { const N = CHORD; this.hit('clink', 0.35, { rate: 1.25, at }); this.note(N.D5, 0.14, at + 0.05, 0.3); this.note(N['F#5'], 0.12, at + 0.15, 0.35) }
   /** A light goes on, each in its own way. */
-  light(name) { this.hit('switch', 0.24, { rate: name === 'candle' ? 0.9 : 1 }); if (name === 'candle') this.hit('match', 0.55, { at: 0.12, pan: 0.5 }); if (name === 'tube') for (const [t, m] of [[0.36, 0.20], [0.56, 0.26], [0.70, 0.16], [0.84, 0.30]]) this.hit('clink', m, { at: t, rate: any(1.5, 1.8), long: 0.12, wet: 0.9 }) }
+  light(name) { this.hit('switch', 0.065, { rate: name === 'candle' ? 0.9 : 1 }); if (name === 'candle') this.hit('match', 0.55, { at: 0.12, pan: 0.5 }); if (name === 'tube') for (const [t, m] of [[0.36, 0.20], [0.56, 0.26], [0.70, 0.16], [0.84, 0.30]]) this.hit('clink', m, { at: t, rate: any(1.5, 1.8), long: 0.12, wet: 0.9 }) }
   mute(m) { this.on = !m; if (this.c) this.out.gain.setTargetAtTime(m ? 0 : this.v, this.c.currentTime, 0.02) }
   /** How loud all of it is: 1 as it comes. */
   loud(v) { this.v = v; if (this.c && this.on) this.out.gain.setTargetAtTime(v, this.c.currentTime, 0.05) }

@@ -303,7 +303,7 @@ class App {
     // the paint, thick and soft, and under it the blade that slides on the glass: muffled where the paint is thick, clear where the glass is bare
     const load = this.state === 'load' && this.s > 0.35 && this.s < 1.5, slides = on ? go ** 0.8 * (sc ? 0.8 : 0.56) * (1 - 0.30 * wet) * (this.sweeps ? 0.6 : 1) : 0, spreads = wet * (0.04 * min(1, v / 2) + 0.46 * go ** 0.75)
     S.weave([...ALL.blade.map((n) => [n === 'glide' ? 'blade' : n, slides * X.of(n) * (EVEN[n] ?? 1), 3400 + 7000 * go - wet * (500 + 1800 * go), (sc ? 0.76 : 0.96) + 0.24 * go]), ...ALL.paint.map((n) => [n === 'lotion' ? 'paint' : n, spreads * X.of(n) * (EVEN[n] ?? 1), 1400 + 3600 * go, 0.8 + 0.34 * go])], { pan: p })
-    S.bed('paint', load ? 0.10 * X.of('spray') : give * 0.05 * X.of('tubes'), { as: 'flows', rate: load ? 1.5 : 0.62, pan: load ? pan(this.ring.x) : p, lp: load ? 5000 : 1300 })
+    S.bed('paint', load ? 0.035 * X.of('spray') : give * 0.014 * X.of('tubes'), { as: 'flows', rate: load ? 1.5 : 0.62, pan: load ? pan(this.ring.x) : p, lp: load ? 5000 : 1300 })
     S.bed('spray', this.mist || G === 'spray' ? 0.40 : 0, { pan: this.brush.on ? pan(this.brush.x) : 0, lp: 9500 })
     const pull = max(0, card.off - (this.was || 0)) / max(dt, 1e-3); this.was = card.off; S.bed('tape', this.state === 'peel' ? min(0.85, pull * 1.15) : G === 'tape' ? 0.6 : 0, { at: G === 'tape' ? (this.t * 0.8) % 1 : card.off, rate: 0.9 + min(1, pull) * 0.25, grain: 0.09 })
     // the room itself, very softly: birds outside by day, the tube hums, the candle crackles

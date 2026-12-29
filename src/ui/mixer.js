@@ -50,7 +50,7 @@ export class Panel {
   see(k) { const d = this.dabs[k], v = this.app.blend.get(k); if (!d) return; d.style.setProperty('--size', size(v)); d.classList.toggle('on', v > 0); d.lastChild.textContent = v; d.setAttribute('aria-valuenow', v); d.setAttribute('aria-valuetext', v ? String(v) : 'off') }
   /** As long as it is open the dabs move a little with what one hears. */
   frame() {
-    if (!this.open) return; requestAnimationFrame(() => this.frame()); { const here = !!this.app.sound.kit?.[1]; if (here !== this.here) { this.here = here; this.line.textContent = here ? (this.new ? HOW : SAYS[this.tab]) : 'The sounds are on their way.' } } if (this.tab === 'mixes' || (this.beat = !this.beat)) return; const { sound: S, blend: X, t } = this.app
-    for (const [k, d] of Object.entries(this.dabs)) { const on = X.of(k); if (!on) { if (d.moves) { d.style.removeProperty('--beat'); d.moves = false } continue } const b = S.beds[{ glide: 'blade', lotion: 'paint' }[k] || k], much = b ? Math.min(1, (b.much / Math.max(on, 0.02)) * 2.6) : 0; d.moves = true; d.style.setProperty('--beat', (1 + 0.07 * much * Math.sin(t * 9 + AT[k][0])).toFixed(3)) }
+    if (!this.open) return; requestAnimationFrame(() => this.frame()); { const here = !!this.app.sound.kit?.[1]; if (here !== this.here) { this.here = here; this.line.textContent = here ? (this.new ? HOW : SAYS[this.tab]) : 'The sounds are on their way.' } } if (this.tab === 'mixes' || (this.beat = ((this.beat || 0) + 1) % 3)) return; const { sound: S, blend: X, t } = this.app
+    for (const [k, d] of Object.entries(this.dabs)) { const on = X.of(k); if (!on) { if (d.moves) { d.style.removeProperty('--beat'); d.moves = false } continue } const b = S.beds[{ glide: 'blade', lotion: 'paint' }[k] || k], much = b ? Math.min(1, (b.much / Math.max(on, 0.02)) * 2.6) : 0; const m = (1 + 0.07 * much * Math.sin(t * 9 + AT[k][0])).toFixed(2); if (d.moves !== m) { d.moves = m; d.style.setProperty('--beat', m) } }
   }
 }

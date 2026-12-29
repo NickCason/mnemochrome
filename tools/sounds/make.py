@@ -2,7 +2,7 @@
 python make.py <folder with the .mp3 originals> ; writes public/kit.mp3 and src/game/kit.js. What is what: SOURCES, name: number and who recorded it."""
 import subprocess, sys, os, json, hashlib, numpy as np
 R = 44100; D = sys.argv[1]; ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-SOURCES = dict(wetfood=711416, squelch=547446, ketchup=676371, squeeze=680684, sticky=649362, metalglass=466201, scrape1=351366, scrape2=351367, aerosol=516815, tape=568949, glasswood=610391, glasscup=218333, glasswipe=204349, scrub=540972, tinfoil=337524, knifedown=489759, knifedown2=418522, lampsw=463437, hum=638895, match=464052, burning=845462, birds=459491, kalimba=536551, kalimba2=659909, bowl=535950)
+SOURCES = dict(trowel=746796, lotion=740836, glasslid=634152, ketchup=676371, squeeze=680684, scrape1=351366, scrape2=351367, aerosol=516815, tape=568949, glasswood=610391, glasscup=218333, glasswipe=204349, scrub=540972, tinfoil=337524, knifedown=489759, knifedown2=418522, lampsw=463437, hum=638895, match=464052, burning=845462, birds=459491, kalimba=536551, kalimba2=659909, bowl=535950)
 def load(f, extra=''): return np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f'{D}/{f}.mp3', *(['-af', extra] if extra else []), '-f', 'f32le', '-ac', '1', '-ar', str(R), '-'], capture_output=True).stdout, np.float32).copy()
 def band(a, lo, hi):
     n = len(a); F = np.fft.rfft(a, 2 * n); f = np.fft.rfftfreq(2 * n, 1 / R); F *= 1 / np.sqrt(1 + (lo / np.maximum(f, 1e-3)) ** 8); F *= 1 / np.sqrt(1 + (f / hi) ** 8); return np.fft.irfft(F)[:n].astype(np.float32)
@@ -20,15 +20,15 @@ def bed(f, cuts, lo, hi, db, extra='', flat=True):
     out = even(out) if flat else out; k = 3.6 * rms(out); return loud(np.tanh(out / k) * k, db, .8)                # single clicks do not stand out so far
 def hits(f, cuts, lo, hi, db, extra='', i=.004, o=.05): a = band(load(f, extra), lo, hi); return [loud(fade(a[int(s * R):int(e * R)], i, min(o, (e - s) * .5)), db) for s, e in cuts]
 K = {}
-K['wet'] = bed('wetfood', [(1.28, 2.10), (2.60, 2.92), (3.50, 5.55), (6.62, 7.66), (8.12, 8.72), (9.12, 9.74), (10.24, 10.84)], 170, 8500, -21, 'afftdn=nr=10:nf=-62')
-K['steel'] = bed('metalglass', [(.36, 1.59), (1.74, 2.19), (4.22, 4.80), (5.28, 5.52)], 750, 9000, -22, 'afftdn=nr=16:nf=-46')
+K['blade'] = bed('trowel', [(.6, 1.9), (9.0, 10.0), (36.6, 37.5), (39.5, 42.2)], 300, 9000, -22)
+K['paint'] = bed('lotion', [(.1, 3.4), (5.0, 8.3)], 170, 9000, -21, 'afftdn=nr=12:nf=-66')
 K['spray'] = bed('aerosol', [(4.42, 6.08)], 350, 13000, -21)
 K['tape'] = bed('tape', [(2.96, 4.18)], 260, 12000, -20, flat=False)
 K['hum'] = bed('hum', [(4., 6.4)], 95, 5200, -24, flat=False)
 K['crackle'] = bed('burning', [(3., 8.6)], 320, 9000, -26, 'afftdn=nr=8:nf=-50')
 K['birds'] = bed('birds', [(3., 15.)], 1500, 7800, -27, 'afftdn=nr=20:nf=-38', False)
 for n, l in {
-    'blob': hits('squelch', [(.62, .84), (1.76, 1.98), (2.88, 3.04), (3.49, 3.74), (4.17, 4.36), (5.38, 5.58)], 130, 9000, -20) + hits('sticky', [(.0, .22)], 160, 9000, -20),
+    'ting': hits('glasslid', [(1.991, 2.211), (4.491, 4.711), (7.991, 8.211), (8.996, 9.216)], 200, 13000, -22, '', .002, .132),
     'squirt': hits('squeeze', [(.27, .74), (1.12, 1.62), (2.32, 2.72), (3.67, 4.16), (4.94, 5.56), (5.79, 6.12)], 150, 8000, -20, 'afftdn=nr=10:nf=-60', .02, .12),
     'drop': hits('ketchup', [(1.94, 2.09), (2.55, 2.70), (1.40, 1.57)], 180, 8500, -21, 'afftdn=nr=10:nf=-52', .006, .06),
     'land': hits('glasscup', [(1.71, 2.06), (8.20, 8.62), (11.31, 11.74), (13.55, 13.98)], 70, 9500, -21, '', .002, .16),
@@ -49,4 +49,4 @@ gap = np.zeros(int(.07 * R), np.float32); mark = np.zeros(int(.3 * R), np.float3
 for n, a in K.items(): MAP[n] = [round(at / R, 4), round(len(a) / R, 4)]; out += [a.astype(np.float32), gap]; at += len(a) + len(gap)
 x = np.concatenate(out); p = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ac', '1', '-ar', str(R), '-i', '-', '-c:a', 'libmp3lame', '-b:a', '80k', f'{ROOT}/public/kit.mp3'], stdin=subprocess.PIPE); p.communicate(x.tobytes())
 tones = {n: round(pitch(K[n]), 2) for n in ('key0', 'key1', 'bowl0')}; open(f'{ROOT}/src/game/kit.js', 'w').write('// Written by tools/sounds/make.py: where each sound lies in public/kit.mp3, from when and how long (seconds), and which note the three that sing have (hertz).\nexport const KIT = ' + json.dumps(MAP) + '\nexport const NOTE = ' + json.dumps(tones) + '\nexport const CUT = \'' + hashlib.sha1(open(f'{ROOT}/public/kit.mp3', 'rb').read()).hexdigest()[:8] + '\' // changes whenever the file does\n')
-print(len(K), 'sounds,', round(len(x) / R, 1), 's,', os.path.getsize(f'{ROOT}/public/kit.mp3') // 1024, 'KB', tones); [print(f'{n:9s} {len(a) / R:.2f}s rms {20 * np.log10(rms(a)):.0f} peak {20 * np.log10(np.abs(a).max()):.0f}') for n, a in K.items() if n in ('wet', 'steel', 'tape', 'squirt0', 'land0', 'key0', 'birds', 'drop0', 'foil0')]
+print(len(K), 'sounds,', round(len(x) / R, 1), 's,', os.path.getsize(f'{ROOT}/public/kit.mp3') // 1024, 'KB', tones); [print(f'{n:9s} {len(a) / R:.2f}s rms {20 * np.log10(rms(a)):.0f} peak {20 * np.log10(np.abs(a).max()):.0f}') for n, a in K.items() if n in ('blade', 'paint', 'ting0', 'tape', 'squirt0', 'land0', 'key0', 'birds', 'drop0', 'foil0')]

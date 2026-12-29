@@ -15,6 +15,12 @@ export const PICTURE = {
   'Wipe clean': S(`<path class="smear" d="M6 25.500c3-2 7 1.500 10.500 0s7-1.500 10 0 8-1 14.500.5v6c-5 1.200-9.500-.6-13 .6s-8 .8-11.500-.4-7.500.8-10.500-.7z"/><g class="cloth"><path class="paper" d="M9 7.500l15-2.500 4.500 13-16 4z"/><path d="M9 7.500l15-2.500 1.700 4.900L10.600 13z"/></g>`),
   // paint in a mist on a board
   'Spray it': S(`<path d="M2 14.500c0-1.500 1-2.500 2.500-2.500h13l4.500 2.200v2.600L17.500 19h-13C3 19 2 18 2 16.500z"/><path d="M8 5.500h7V12H8z"/><g class="mist"><circle cx="26.500" cy="15.500" r="1.300"/><circle cx="30" cy="12.500" r="1.200"/><circle cx="30.300" cy="17.800" r="1.400"/><circle cx="34" cy="10" r="1.200"/><circle cx="34.300" cy="15.300" r="1.500"/><circle cx="34" cy="20.700" r="1.200"/></g><path d="M38.500 4h5v32h-5z"/><path class="line" d="M6 19.500c-1.500 6 0 10 3 13"/>`),
+  // the knife goes round without a hand
+  'Stir by itself': S(`<path class="line" d="M24 20.500c0-1.800 2.600-1.900 3 .2.500 2.800-2.800 4.400-5.600 3.300-3.700-1.500-4.100-6.300-1.200-8.900 4-3.500 10.300-1.900 12.200 2.900 2.500 6.200-1.800 12.900-8.400 13.500"/>${HEAD(21.5, 31.7, 182)}`),
+  Stop: S(`<path d="M15.500 10.500h6.200v19h-6.200zM26.300 10.500h6.200v19h-6.200z"/>`),
+  // three others
+  'Other colors': S(`<g class="in"><circle cx="16" cy="25.500" r="6.400"/><circle class="pale" cx="31.500" cy="26" r="6.400"/><circle cx="24" cy="12.500" r="6.400" style="fill:none;stroke:#1c1712;stroke-width:2.200"/></g>`),
+  Back: S(`<path class="line" d="M35 20H15"/>${HEAD(12.5, 20, 180, 1.35)}`),
   Scraper: S(`<path d="M8 6h32v3.500L30.500 18h-13L8 9.500z"/><path class="pale" d="M19 19.500h10l1 12.500a5.500 5.500 0 0 1-12 0z"/>`),
   Knife: S(`<path d="M24 2.500c4.500 4.500 5 10 1.800 17h-3.600C19 12.500 19.500 7 24 2.500z"/><path class="pale" d="M22.300 21h3.400l1.500 14a3.200 3.200 0 0 1-6.400 0z"/>`)
 }

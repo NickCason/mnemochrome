@@ -10,12 +10,12 @@ export const SOUNDS = Object.fromEntries(GROUPS.flatMap((g) => Object.entries(g.
 /** Whole mixtures to begin with. The first is how the game sounds when nobody has touched anything. */
 const REST = { light: 50, tubes: 50, spray: 50, tape: 50, cloth: 50, flip: 50, notes: 50, buttons: 50 }
 export const MIXES = {
-  house: ['House blend', { pearl: 2, shift: 1 }, { ...REST, glide: 24, lotion: 41, slab: 41 }],
-  butter: ['Buttery', { yellow: 2, white: 1.6 }, { ...REST, butter: 48, cream: 40, glide: 22, slab: 30 }],
+  house: ['House blend', { pearl: 2, shift: 1 }, { ...REST, glide: 24, lotion: 41, spoon: 32 }],
+  butter: ['Buttery', { yellow: 2, white: 1.6 }, { ...REST, butter: 48, cream: 40, glide: 22, spoon: 26 }],
   scrape: ['Scraping', { copper: 1, pearl: 1, gold: 0.8 }, { ...REST, putty: 46, sand: 30, steel: 26, lotion: 26, tap: 38 }],
   gooey: ['Gooey', { lemon: 1, viridian: 0.6, glitter: 0.6 }, { ...REST, slime: 44, squelch: 34, foam: 30, glide: 18, clink: 30 }],
   glassy: ['Glassy', { holo: 3, cerulean: 0.12 }, { ...REST, plate: 40, razor: 26, lotion: 34, wine: 40, spoon: 34, bell: 26 }],
-  rainy: ['Rainy day', { phthalo: 0.3, white: 1.6, silver: 1 }, { ...REST, light: 0, glide: 24, cream: 42, slab: 36, rain: 52, clock: 28 }],
+  rainy: ['Rainy day', { phthalo: 0.3, white: 1.6, silver: 1 }, { ...REST, light: 0, glide: 24, cream: 42, tap: 28, rain: 52, clock: 28 }],
   fire: ['Fireside', { orange: 1.6, red: 0.6, gold: 1 }, { ...REST, light: 0, glide: 20, butter: 42, cup: 34, fire: 52, purr: 44 }],
   dice: ['Surprise', { ember: 2, violet: 0.1 }, null]
 }
@@ -47,5 +47,5 @@ export class Blend {
   /** Those of a group one can hear: [name, how much]. */
   on(group) { return Object.keys(GROUPS.find((g) => g.key === group).all).filter((k) => this.now[k] > 0).map((k) => [k, this.now[k]]) }
   /** Is there anything in it that the game does not have at hand from the beginning? */
-  get more() { return Object.keys(this.is).some((k) => !['glide', 'lotion', 'slab', 'clink', 'key', 'light'].includes(k) && SOUNDS[k].group !== 'rest') }
+  get more() { return Object.keys(this.is).some((k) => !['glide', 'lotion', 'spoon', 'clink', 'key', 'light'].includes(k) && SOUNDS[k].group !== 'rest') }
 }

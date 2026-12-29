@@ -7,7 +7,7 @@ import { toLab, toRGB, rgbLab, shown, steps, LIGHTS, labIn, nextTo } from '../pa
 export const dice = (seed) => { let s = (Math.imul((seed | 0) ^ 0x2f6e2b1, 0x9e3779b1) >>> 1) % 2147483646 + 1; const r = () => (s = (s * 48271) % 2147483647) / 2147483647; for (let i = 0; i < 5; i++) r(); return r }
 
 /** The whole box: twelve round the colour wheel, then white, the earths and black, then those with flakes. Each always lies in the same place. */
-export const BOX = ['lemon', 'yellow', 'orange', 'red', 'rose', 'magenta', 'violet', 'ultramarine', 'phthalo', 'cerulean', 'teal', 'viridian', 'white', 'ochre', 'sienna', 'umber', 'black', 'silver', 'gold', 'copper', 'pearl', 'glitter', 'shift', 'ember']
+export const BOX = ['lemon', 'yellow', 'orange', 'red', 'rose', 'magenta', 'violet', 'ultramarine', 'phthalo', 'cerulean', 'teal', 'viridian', 'white', 'ochre', 'sienna', 'umber', 'black', 'silver', 'gold', 'copper', 'pearl', 'glitter', 'shift', 'ember', 'holo']
 const PLAIN = BOX.filter((k) => !PIGMENTS[k].flake), FLAKES = BOX.filter((k) => PIGMENTS[k].flake), WHEEL = BOX.slice(0, 12), EARTH = ['ochre', 'sienna', 'umber', 'black']
 
 /** The way into the box: each brings something new. wrong: what lies there but is not in it. */
@@ -28,7 +28,8 @@ export const WAY = [
   { parts: { glitter: 3, magenta: 0.5, ultramarine: 0.25 }, wrong: ['violet'] },
   { parts: { copper: 3, violet: 0.35 }, wrong: ['gold', 'rose'] },
   { parts: { shift: 3, black: 0.3 }, wrong: ['phthalo'] },
-  { parts: { ember: 3, rose: 0.3 }, wrong: ['gold', 'orange'] }
+  { parts: { ember: 3, rose: 0.3 }, wrong: ['gold', 'orange'] },
+  { parts: { holo: 3, violet: 0.12 }, wrong: ['pearl', 'ultramarine'] }
 ]
 /** With the whole box on the table: how many of the paints in it gleam, how many there are in all; quiet: earths and greys, so that the others shine. First gently, then two effects in one, then three. */
 const LATER = [[0, 2], [0, 3], [1, 2], [0, 3], [0, 3, 'quiet'], [1, 2], [0, 3], [1, 3], [2, 2], [0, 3], [1, 3], [0, 3, 'quiet'], [2, 3], [0, 3], [2, 3], [1, 3], [0, 4], [2, 4]], ON = [[2, 3], [0, 4], [3, 4], [1, 3], [2, 4], [0, 3, 'quiet'], [3, 3], [0, 3]]
@@ -83,15 +84,15 @@ export const day = (d = new Date()) => Math.floor((d.getTime() - d.getTimezoneOf
 const WEEK = [[1, 2], [0, 3], [1, 3], [0, 3], [2, 3], [0, 3], [1, 3]]
 export const today = (d) => { const n = day(d), [effects, paints] = WEEK[((n % 7) + 7) % 7], { parts } = colour(n * 7919 + 31, { effects, paints }, n * 137.508 + 20); return { parts, tubes: inOrder([...Object.keys(parts), ...decoys(parts, 2)]), wrong: 2, fresh: [], kind: kindOf(parts), day: n } }
 
-/** How far apart the two are, in steps an eye can just see, and in what; in daylight, or for an eye that is used to another light. Where flakes are in it, seen under three angles; and coarse ones are counted. */
+/** How far apart the two are, in steps an eye can just see, and in what; in daylight, or for an eye that is used to another light. Where flakes are in it, seen under three angles; and coarse ones are counted, and those that split the light. */
 export function apart(parts, mine, light = 'day') {
   const l = LIGHTS[light], day = light === 'day'
   if (!gleams(parts) && !gleams(mine)) { const here = day ? toLab(mix(parts)) : labIn(mix(parts), l), yours = day ? toLab(mix(mine)) : labIn(mix(mine), l); return { ...steps(here, yours), here, yours } }
   return day ? angles(look(parts), look(mine)) : angles(look(parts, nextTo(l)), look(mine, nextTo(l)))
 }
 function angles(p, q) {
-  const a = seen(p).map(rgbLab), b = seen(q).map(rgbLab), all = a.map((x, i) => steps(x, b[i])), mean = (k) => all.reduce((s, x) => s + x[k], 0) / 3, glitter = (q.spark[1] - p.spark[1]) * 22
-  return { all: Math.sqrt(all.reduce((s, x) => s + x.all * x.all, 0) / 3 + glitter * glitter), light: mean('light'), vivid: mean('vivid'), hue: mean('hue'), glitter, here: a[1], yours: b[1], angles: all.map((x) => x.all), C1: all[1].C1, C2: all[1].C2, h1: all[1].h1, h2: all[1].h2 }
+  const a = seen(p).map(rgbLab), b = seen(q).map(rgbLab), all = a.map((x, i) => steps(x, b[i])), mean = (k) => all.reduce((s, x) => s + x[k], 0) / 3, glitter = (q.spark[1] - p.spark[1]) * 22, rainbow = (q.spark[3] * q.some - p.spark[3] * p.some) * 18
+  return { all: Math.sqrt(all.reduce((s, x) => s + x.all * x.all, 0) / 3 + glitter * glitter + rainbow * rainbow), light: mean('light'), vivid: mean('vivid'), hue: mean('hue'), glitter, rainbow, here: a[1], yours: b[1], angles: all.map((x) => x.all), C1: all[1].C1, C2: all[1].C2, h1: all[1].h1, h2: all[1].h2 }
 }
 /** Only the number. */
 export const apartIn = (light, parts, mine) => apart(parts, mine, light).all

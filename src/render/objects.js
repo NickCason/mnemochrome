@@ -22,7 +22,7 @@ uniform vec4 uOver;                    // the glass that turns over it: cosine a
 vec4 lay(vec3 c,float a,float s){if(uOver.w>0.&&uLift<.5){float E=38.,k=(E-uOver.z)*uOver.x+x.x*uOver.y,u=x.x*(E-uOver.z)/(abs(k)<.8?(k<0.?-.8:.8):k),v=x.y*(E-uOver.z-u*uOver.y)/E;if(max(abs(u),abs(v))<uOver.w)return vec4(0.);}return vec4(screen(c)*a,a+(1.-a)*s);}
 `
 // ---------------------------------------------------------------- a tube of paint: nozzle at 0, the fold at the far end
-export const TUBE_F = `${LIGHT}uniform sampler2D uLabel;uniform vec4 uTube,uCell;uniform vec3 uColour,uFaceT,uMidT,uFlopT,uSparkT;      // tube: how full, which label, how hard it is pressed, how much it is looked at
+export const TUBE_F = `${LIGHT}uniform sampler2D uLabel;uniform vec4 uTube,uCell,uSparkT;uniform vec3 uColour,uFaceT,uMidT,uFlopT;      // tube: how full, which label, how hard it is pressed, how much it is looked at
 float half_(float s,float full){return s<.42?.285:s<.86?mix(.36,.80,sqrt(clamp((s-.42)/.44,0.,1.))):mix(.80,mix(1.24,1.17,full),smoothstep(.86,5.9,s));}
 float high(float s,float full){float e=smoothstep(1.,6.2,s);return s<.42?.285:s<.86?mix(.36,.80,sqrt(clamp((s-.42)/.44,0.,1.))):mix(.80,.055,mix(pow(e,.62),pow(e,1.9),full))*mix(.80,1.,smoothstep(.0,.5,full));}
 float side(vec2 p,float full){return max(abs(p.y)-half_(clamp(p.x,0.,6.75),full),max(-p.x,p.x-6.72));}
@@ -44,7 +44,7 @@ void main(){
   if(q.x>1.02&&q.x<5.62){                                                               // the printed part: a band in its colour, then paper with its name
     vec2 u=vec2((q.x-1.02)/4.6,.5-q.y/2.5);vec4 t=texture(uLabel,uCell.xy+u*uCell.zw);vec3 p=vec3(.80,.80,.785);float band=step(q.x,1.92);
     p=mix(p,uColour,band);p=mix(p,vec3(.012),t.r*(1.-band));p*=1.-.10*smoothstep(.02,.0,abs(q.x-1.92))*(1.-band);
-    vec3 m=matt(n,p,1.4,.14);if(uFaceT.g+uFlopT.g>0.)m=mix(m,matt(n,p*.25,.6,.14)+flakes(Gleam(uFaceT,uMidT,uFlopT,uSparkT*vec3(.55,1.,1.)),turn(normalize(vec3(n.xy*.9,n.z))),q,0.),band);
+    vec3 m=matt(n,p,1.4,.14);if(dot(uFaceT+uFlopT,vec3(1.))>0.)m=mix(m,matt(n,p*.25,.6,.14)+flakes(Gleam(uFaceT,uMidT,uFlopT,uSparkT*vec4(.55,1.,1.,1.)),turn(normalize(vec3(n.xy*.9,n.z))),q,0.,vec3(0.,0.,-1.)),band);
     c=mix(c,m,smoothstep(.0,.03,min(q.x-1.02,5.62-q.x)));}
   if(q.x<.10){float r=length(vec2(q.y/.285,(q.x-.0)/.10));c=mix(c,matt(vec3(0.,0.,1.),uColour*.9,2.,.05),smoothstep(.75,.55,abs(q.y)/.285)*smoothstep(.10,.03,q.x));}
   c*=.62+.38*smoothstep(-.02,-.30,d)+.10*smoothstep(3.,.9,q.x);
@@ -64,7 +64,7 @@ void main(){
     c*=1.-.30*smoothstep(-.05,.0,d);c+=.9*smoothstep(-.03,-.012,d)*smoothstep(.0,-.012,d)*.6;
     {vec2 N=vec2(textureSize(uFilmA,0)),u=mat2(uLies.x,uLies.y,-uLies.y,uLies.x)*q*uLies.z/N+.5,e=1.2/N;vec4 fa=vec4(0.),fb=vec4(0.);if(max(abs(u.x-.5),abs(u.y-.5))<.49){for(int i=0;i<4;i++){vec2 k=u+.5*e*vec2(i<2?-1.:1.,i==0||i==2?-1.:1.);fa+=textureLod(uFilmA,k,0.)*.25;fb+=textureLod(uFilmB,k,0.)*.25;}
       float h=dot(fa,vec4(1.))+dot(fb,vec4(1.));if(h>.0004){vec2 g=vec2(0.);for(int i=0;i<4;i++){vec2 k=vec2(i<2?-1.:1.,i==0||i==2?-1.:1.);g+=k*(dot(textureLod(uFilmA,u+e*1.6*k,0.),vec4(1.))+dot(textureLod(uFilmB,u+e*1.6*k,0.),vec4(1.)));}g*=mat2(uLies.x,uLies.y,-uLies.y,uLies.x);
-        Coat laid=coat(fa*2.,fb*2.,.45);float hides=laid.hides;Gleam gl=laid.m;vec3 pc=laid.c;vec3 pn=normalize(vec3(n.xy*.8-g*6.,1.));pc=matt(pn,pc,9.,.03);if(gl.face.g+gl.flop.g>.001)pc+=flakes(gl,turn(pn),q*1.6,0.,vec3(h*2.,h*2.,.8));c=mix(c,pc,smoothstep(.0006,.006,h)*hides);}}}
+        Coat laid=coat(fa*2.,fb*2.,.45);float hides=laid.hides;Gleam gl=laid.m;vec3 pc=laid.c;vec3 pn=normalize(vec3(n.xy*.8-g*6.,1.));pc=matt(pn,pc,9.,.03);if(gleams(gl))pc+=flakes(gl,turn(pn),q*1.6,0.,vec3(h*2.,h*2.,.8));c=mix(c,pc,smoothstep(.0006,.006,h)*hides);}}}
   }else{
     float r=rod(q.x),t=clamp(q.y/r,-1.,1.),dr=(rod(q.x+.02)-rod(q.x-.02))/.04;vec3 n=normalize(vec3(-dr,t,sqrt(max(1.-t*t,.0))+.02));
     if(q.x<2.62)c=metal(n,vec3(.80,.81,.82),.06);
@@ -87,7 +87,7 @@ void main(){float b=blade(q),h=wood(q),d=min(b,h);vec2 sh=mat2(uAt.z,-uAt.w,uAt.
 // ---------------------------------------------------------------- the circle that shows what will be taken: a thin ring of light
 export const RING_F = `${COMMON}in vec2 q,x;out vec4 o;uniform float uRing,uStrong;void main(){float d=abs(length(q)-uRing),w=max(uPx*1.3,.028),l=smoothstep(w+uPx,w-uPx,d),s=smoothstep(w*3.6,w,d)*.42;o=vec4(vec3(1.)*l*uStrong,(l+(1.-l)*s)*uStrong);}`
 // ---------------------------------------------------------------- the airbrush: its tip at 0, a cup with paint on its back
-export const BRUSH_F = `${LIGHT}uniform vec4 uPaint;uniform vec2 uBend;uniform vec3 uFaceP,uMidP,uFlopP,uSparkP;                                // paint: colour and how full the cup; bend: how far the lever is pressed, how the paint sways
+export const BRUSH_F = `${LIGHT}uniform vec4 uPaint,uSparkP;uniform vec2 uBend;uniform vec3 uFaceP,uMidP,uFlopP;                                // paint: colour and how full the cup; bend: how far the lever is pressed, how the paint sways
 float rod(float s){return s<.55?mix(.07,.17,s/.55):s<.62?.215:s<1.35?mix(.25,.33,smoothstep(.62,1.35,s)):s<1.45?.30:s<5.2?.385:s<5.35?.34:s<8.6?mix(.40,.30,smoothstep(5.35,8.6,s)):s<9.0?.33:.33*sqrt(max(0.,1.-pow((s-9.)/.33,2.)));}
 const vec2 CUP=vec2(2.45,0.);
 float all_(vec2 p){float r=max(abs(p.y)-rod(p.x),max(-p.x,p.x-9.33));return min(r,length(p-CUP)-1.0);}
@@ -101,7 +101,7 @@ void main(){
   {vec2 l=q-CUP;float k=length(l);if(k<1.0){vec2 e=l/max(k,1e-3);
     if(k>.86){float z=(k-.93)/.07;c=metal(normalize(vec3(e*z,sqrt(max(1.-z*z,.05)))),vec3(.90,.905,.915),.03);}
     else{float lvl=.80*uPaint.w,in_=smoothstep(lvl+.012,lvl-.012,k);c=metal(normalize(vec3(-e*1.5,.62)),vec3(.90,.905,.915),.08)*(.35+.5*smoothstep(.3,.86,k));
-      float w=.05*sin(k*9.-uT*3.)*uBend.y;vec3 m=normalize(vec3(-e*(smoothstep(lvl-.10,lvl,k)*.9+w)+.05*uBend.y,1.));vec3 pc=matt(m,uPaint.rgb,3.,.03);if(uFaceP.g+uFlopP.g>.001)pc+=flakes(Gleam(uFaceP,uMidP,uFlopP,uSparkP),turn(m),l*2.6+uBend.y*vec2(1.1,.5),0.,vec3(0.,0.,1.));c=mix(c,pc,in_);}
+      float w=.05*sin(k*9.-uT*3.)*uBend.y;vec3 m=normalize(vec3(-e*(smoothstep(lvl-.10,lvl,k)*.9+w)+.05*uBend.y,1.));vec3 pc=matt(m,uPaint.rgb,3.,.03);Gleam G=Gleam(uFaceP,uMidP,uFlopP,uSparkP);if(gleams(G))pc+=flakes(G,turn(m),l*2.6+uBend.y*vec2(1.1,.5),0.,vec3(0.,0.,1.));c=mix(c,pc,in_);}
   }else c*=1.-.40*smoothstep(1.35,1.,k);}
   c*=.72+.28*smoothstep(.0,-.08,d);o=lay(c,a,s);
 }`

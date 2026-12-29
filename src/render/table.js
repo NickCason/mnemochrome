@@ -7,7 +7,7 @@ import * as O from './objects.js'
 import { labels } from './labels.js'
 import { Room, SHINE } from './room.js'
 
-const PLAIN = { matt: [0.5, 0.5, 0.5], face: [0, 0, 0], mid: [0, 0, 0], flop: [0, 0, 0], spark: [0, 0, 0] }
+const PLAIN = { matt: [0.5, 0.5, 0.5], face: [0, 0, 0], mid: [0, 0, 0], flop: [0, 0, 0], spark: [0, 0, 0, 0] }
 export class Table {
   static programs(gl) { const P = (v, f, n) => new Program(gl, v, f, n); return { ground: P(S.FULL, S.GROUND_F, 'ground'), room: P(S.FULL, S.ROOM_F, 'room'), table: P(S.FULL, S.TABLE_F, 'table'), tube: P(O.PLACE, O.TUBE_F, 'tube'), knife: P(O.PLACE, O.KNIFE_F, 'knife'), brush: P(O.PLACE, O.BRUSH_F, 'brush'), scraper: P(O.PLACE, O.SCRAPER_F, 'scraper'), ring: P(O.PLACE, O.RING_F, 'ring') } }
   constructor(gl, canvas, programs) {
@@ -23,7 +23,7 @@ export class Table {
   /** The paints on the glass, up to seven; null: that place is free. */
   palette(keys) {
     const k = new Float32Array(84), cover = Array(8).fill(0), P = keys.map((key) => PIGMENTS[key]), of = (w) => Array.from({ length: 8 }, (_, i) => P[i]?.[w] || 0), three = (w) => { const f = new Float32Array(21); P.forEach((p, i) => p?.flake && f.set(p[w], i * 3)); return f }; P.forEach((p, i) => { if (!p) return; k.set(p.k, i * 12); cover[i] = p.cover })
-    const spark = new Float32Array(21); P.forEach((p, i) => p?.flake && spark.set([p.fine, p.big, p.soft], i * 3)); const four = (v) => [v.slice(0, 4), v.slice(4)], [coverA, coverB] = four(cover), [flakeA, flakeB] = four(of('flake')), [veilA, veilB] = four(of('veil')), [plainA, plainB] = four(of('flake').map((x, i) => (P[i] && !x ? 1 : 0)))
+    const spark = new Float32Array(28); P.forEach((p, i) => p?.flake && spark.set([p.fine, p.big, p.soft, p.foil || 0], i * 4)); const four = (v) => [v.slice(0, 4), v.slice(4)], [coverA, coverB] = four(cover), [flakeA, flakeB] = four(of('flake')), [veilA, veilB] = four(of('veil')), [plainA, plainB] = four(of('flake').map((x, i) => (P[i] && !x ? 1 : 0)))
     this.paint = { uK: k, uCoverA: coverA, uCoverB: coverB, uEye: this.eye, uFlakeA: flakeA, uFlakeB: flakeB, uFace: three('face'), uMid: three('mid'), uFlop: three('flop'), uSpark: spark, uVeilA: veilA, uVeilB: veilB, uPlainA: plainA, uPlainB: plainB }
   }
   /** The tubes on the table: what is printed on them. */
@@ -31,7 +31,7 @@ export class Table {
     const now = keys.join(); if (now === this.printed) return; this.printed = now; this.keys_ = keys; this.label = labels(this.gl, keys, this.label); this.tint() }
   /** What the paint in them looks like in this light. */
   tint() {
-    const O = [0, 0, 0]; this.look = this.keys_.map((key) => { const p = PIGMENTS[key]; return { uColour: this.see(mix({ [key]: 1 })).map((x) => Math.max(0, x)), uFaceT: p.flake ? p.face : O, uMidT: p.flake ? p.mid : O, uFlopT: p.flake ? p.flop : O, uSparkT: p.flake ? [p.fine, p.big, p.soft] : O } })
+    const O = [0, 0, 0]; this.look = this.keys_.map((key) => { const p = PIGMENTS[key]; return { uColour: this.see(mix({ [key]: 1 })).map((x) => Math.max(0, x)), uFaceT: p.flake ? p.face : O, uMidT: p.flake ? p.mid : O, uFlopT: p.flake ? p.flop : O, uSparkT: p.flake ? [p.fine, p.big, p.soft, p.foil || 0] : [0, 0, 0, 0] } })
   }
   /** One of the things: where, which way it points, how high it is held. */
   thing(name, { x, y, a = 0, lift = 0, scale = 1, box }, set = {}) {

@@ -10,7 +10,7 @@ import { hex, LIGHTS } from './paint/light.js'
 import { Room } from './render/room.js'
 import { PICTURE } from './game/pictures.js'
 import { Things, THINGS } from './render/things.js'
-import { next, ultra, apart, apartIn, today, day } from './game/colours.js'
+import { BOX, next, ultra, apart, apartIn, today, day } from './game/colours.js'
 import { verdict, recipe, lit, tally, form } from './game/words.js'
 import { Sound } from './sound.js'
 import { CUT } from './game/kit.js'
@@ -22,7 +22,7 @@ const LEAN = 'mnemochrome.lean.2', lean = (() => { try { const n = JSON.parse(lo
 const BOARD = 46, SIZE = 0.82, still = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches, gentle = way(), no = without() // where the board lies on the table, seen from the palette; how large the tubes are
 if (gentle > 1) lean.level = 2 // (see diary.js: how gently it goes about it this time)
 const HELD = touch ? 'Tap where you want a drop, hold for more. Tap beside the glass to put it back.' : 'Click where you want a drop, hold for more. Click beside the glass to put it back.'
-const GLEAMS = { pearl: 'Pearl changes with the light.', metal: 'Metal changes with the light.', glitter: 'It glitters when the light moves.', shift: 'It turns from violet to green with the light.', ember: 'It turns from gold to magenta with the light.', crazy: 'Two effects in one: it changes with the light.' }
+const GLEAMS = { pearl: 'Pearl changes with the light.', metal: 'Metal changes with the light.', glitter: 'It glitters when the light moves.', shift: 'It turns from violet to green with the light.', ember: 'It turns from gold to magenta with the light.', holo: 'It runs through the whole rainbow with the light.', crazy: 'Two effects in one: it changes with the light.' }
 const ENOUGH = 0.05 // so much paint (cubic centimeters) covers the board; less paint is better, so little has to do
 const LITTLE = 'Too little paint in the circle. ' + (touch ? 'Move it to a bigger pile' : 'Turn the mouse wheel to make it larger, move it to a bigger pile') + ', or go back and gather.'
 const FULL = 'Seven paints are on the glass, and it cannot carry more. Wipe it clean to use another one.', COUNT = ['no', 'one', 'two', 'three', 'four', 'five'], names = (l) => l.map((k) => PIGMENTS[k].name).join(', ').replace(/, ([^,]*)$/, ' and $1')
@@ -32,6 +32,7 @@ const STRONG = (key) => PIGMENTS[key].cover < 0.25 && !PIGMENTS[key].flake // of
 const KEEP = 'mnemochrome.2', kept = (() => { try { return JSON.parse(localStorage.getItem(KEEP)) || {} } catch { return {} } })(), keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(kept)) } catch {} }
 kept.n ??= 0; kept.salt ??= Math.floor(Math.random() * 1e6); kept.seams ??= []
 if (!kept.way) { kept.n = 0; kept.way = 1; keep() } // the way into the box is new: everybody begins at its beginning
+if (kept.way < 2) { if (kept.n > 17) (kept.n++, (kept.box = 24)); kept.way = 2; keep() } // one more tube at its end: whoever has the whole box already finds it in there
 { const j = +new URLSearchParams(location.search).get('job'); if (j > 0) { kept.n = Math.floor(j) - 1; keep(); history.replaceState(null, '', location.pathname) } } // ?job=18 begins there
 const shade = (parts) => { const l = look(parts); return hex(seen(l)[1]) } // a color as a screen can show it on its own, without the light moving over it
 
@@ -54,11 +55,11 @@ class App {
     const [x, y, w, b] = this.words[this.place || 'palette'].map((v) => v * this.unit), s = document.documentElement.style; s.setProperty('--x', x + 'px'); s.setProperty('--y', y + 'px'); s.setProperty('--w', w + 'px'); s.setProperty('--u', this.unit + 'px'); document.body.classList.toggle('tall', !this.wide); s.setProperty('--m', 16.5 * this.unit + 'px')
     if (this.wide) { $('acts').style.top = 'auto'; $('acts').style.bottom = innerHeight - b + 'px' } else { $('acts').style.bottom = 'auto'; $('acts').style.top = b + 'px' }
   }
-  /** Where the tubes lie, how large, and where each puts its paint if nobody says where. A few lie side by side; the whole box in two rows of twelve, always in the same order. */
+  /** Where the tubes lie, how large, and where each puts its paint if nobody says where. A few lie side by side; the whole box in two rows, twelve and what is left, always in the same order. */
   home() {
     const n = this.tubes.length, box = (this.box = n > 7), { wide } = this, gap = min(wide ? 2.2 : 2.24, (wide ? 10.4 : 11) / max(n, 1))
     this.tubes.forEach((t, i) => {
-      const o = (n - 1) / 2 - i, a = PI / 2 + ((i % 12) * 2 * PI) / min(n, 12) + (n === 2 ? PI / 2 : 0), row = Math.floor(i / 12), at = 5.5 - (i % 12), R = row ? 0.55 : 1; t.size = box ? (wide ? 0.4 : 0.36) : SIZE; t.big = box ? 0.62 : SIZE; t.spot = [2.05 * R * cos(a), 1.95 * R * sin(a)]
+      const row = box && i > 11 ? 1 : 0, k = i - 12 * row, m = !box ? n : row ? n - 12 : 12, close = min(1, 12 / m), o = (n - 1) / 2 - i, a = PI / 2 + (k * 2 * PI) / m + (n === 2 ? PI / 2 : 0), at = ((m - 1) / 2 - k) * close, R = row ? 0.55 : 1; t.size = box ? (wide ? 0.4 : 0.36) * close : SIZE; t.big = box ? 0.62 : SIZE; t.spot = [2.05 * R * cos(a), 1.95 * R * sin(a)]
       t.home = box ? (wide ? { x: 6.1 + row * 2.98, y: at * 0.995, a: 0 } : { x: -at * 0.91, y: -5.5 - row * 2.66, a: -PI / 2 }) : wide ? { x: 6.15, y: o * gap, a: 0 } : { x: -o * gap, y: -5.8, a: -PI / 2 }
     })
   }
@@ -116,7 +117,7 @@ class App {
   // ---------------------------------------------------------------- a round
   round(which = false) { if (this.late?.has('palette', 'day')) { this.furnish(this.late); this.late = null } this.table.room?.keep([...'pq'].map((p) => p + '_').concat(['b_soft', 'b_sun', 'leaves']), ['soft', 'sun', 'leaves']); this.things.keep(null); this.daily = which === true; this.ultra = which === 'ultra'; $('past').hidden = $('tally').hidden = true; this.demo = 0; this.knife.up(); this.go('clear'); this.wiped = this.glass.all.some((x) => x > 0) ? 0 : 1; if (!this.wiped) this.rub(); this.say('', ''); this.travel('palette'); this.brush.on = 0; this.looks = 0 }
   start() {
-    const c = (this.now = this.daily ? today() : this.ultra ? ultra(kept.u || 0, kept.salt) : next(kept.n, kept.salt)), l = []; this.pair = c.lights || ['day', 'day']; this.spent = this.clock = 0; this.shine(this.pair[0], true); if (this.table.room) for (const x of new Set(this.pair)) { this.table.room.has('palette', x, true); this.table.room.has('board', x) } c.fresh.forEach((_, i) => kept.n && this.sound.welcome(0.9 + i * 0.28)); this.target = c.parts; this.mine = null; this.tint(); this.glass.clear(); this.lay(c.tubes, true, c.fresh); this.turn(1); this.first = !this.daily && !this.ultra && kept.n === 0; this.go('look')
+    const c = (this.now = this.daily ? today() : this.ultra ? ultra(kept.u || 0, kept.salt) : next(kept.n, kept.salt)), l = []; this.pair = c.lights || ['day', 'day']; this.spent = this.clock = 0; this.shine(this.pair[0], true); if (this.table.room) for (const x of new Set(this.pair)) { this.table.room.has('palette', x, true); this.table.room.has('board', x) } if (kept.box && c.tubes === BOX) { c.fresh = BOX.slice(kept.box); delete kept.box; keep() } c.fresh.forEach((_, i) => kept.n && this.sound.welcome(0.9 + i * 0.28)); this.target = c.parts; this.mine = null; this.tint(); this.glass.clear(); this.lay(c.tubes, true, c.fresh); this.turn(1); this.first = !this.daily && !this.ultra && kept.n === 0; this.go('look')
     if (this.daily) l.push('The same one for everybody today.'); else if (this.first) l.push('Take your time. You can flip back to it whenever you like, but you will never see it next to your own.'); else if (c.lights) l.push(`You see it ${LIGHTS[c.lights[0]].said}, and you will mix it ${LIGHTS[c.lights[1]].said}.`); else if (c.first) l.push('From now on your whole box is on the table, for every color.'); else if (c.fresh.length) l.push(`New in your box: ${names(c.fresh)}.`)
     if (GLEAMS[c.kind] && (this.daily || c.fresh.some((k) => PIGMENTS[k].flake) || (c.kind === 'crazy' && !c.lights && kept.n < 28))) l.push(GLEAMS[c.kind] + (touch ? ' Move a finger over it.' : ' Move the mouse over it.')); this.say(this.daily ? 'Today’s color.' : 'Remember this color.', l.join(' '), [['Flip it over', this.mix, 'main']])
   }
@@ -250,7 +251,7 @@ class App {
     addEventListener('keyup', (e) => { if (e.key === 'x' && this.stirs !== undefined) { this.stirs = undefined; knife.up() } const t = this.tubes[e.key === 'c' ? this.sel : '123456789'.indexOf(e.key)]; if (t?.pressed && t !== this.inHand) t.let() })
   }
   /** For hands without a mouse: the arrow keys go from tube to tube. */
-  choose(key) { const n = this.tubes.length, far = this.box ? 12 : 1, along = this.wide ? { ArrowDown: 1, ArrowUp: -1, ArrowRight: far, ArrowLeft: -far } : { ArrowRight: 1, ArrowLeft: -1, ArrowDown: far, ArrowUp: -far }; this.sel = this.sel < 0 ? 0 : (this.sel + along[key] + n) % n; this.sound.hit('switch', 0.10, { rate: 2.1, long: 0.04 }); this.hint() }
+  choose(key) { const n = this.tubes.length, i = this.sel, on = this.wide ? 'ArrowDown' : 'ArrowRight', back = this.wide ? 'ArrowUp' : 'ArrowLeft', step = key === on ? 1 : key === back ? -1 : 0; this.sel = i < 0 ? 0 : step || !this.box ? (i + (step || (key === 'ArrowRight' || key === 'ArrowDown' ? 1 : -1)) + n) % n : i < 12 ? min(n - 1, i + 12) : min(11, i - 12); this.sound.hit('switch', 0.10, { rate: 2.1, long: 0.04 }); this.hint() }
   hot() { return (this.state === 'mix' || this.state === 'title') && this.flip < 0.02 && !this.demo && !this.sweeps && !this.cut }
   onGlass([x, y]) { return max(abs(x), abs(y)) < this.glass.rim }
   /** Where the nozzle belongs: where the hand points; only under a finger that carries it, a little further up, where one can see it. */

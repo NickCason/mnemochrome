@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { BOX, WAY, colour, plan, decoys, today, next, judge, day } from '../src/game/colours.js'
 import { mix, look, seen, PIGMENTS } from '../src/paint/pigments.js'
+import { verdict } from '../src/game/words.js'
 import { toRGB, toLab, shown } from '../src/paint/light.js'
 const later = (n, salt = 7) => next(WAY.length + n, salt), flakes = (parts) => Object.keys(parts).filter((k) => PIGMENTS[k].flake)
 
@@ -13,7 +14,7 @@ test('every colour can be made from the tubes on the table, a screen can show it
   }
 })
 test('it ramps up: first only the right tubes, then one too many, then two, then those that gleam, and then the whole box for every colour', () => {
-  assert.equal(BOX.length, 24); assert.equal(new Set(BOX).size, 24); const w = WAY.map((_, n) => next(n)); assert.deepEqual(w.map((c) => c.wrong), [0, 0, 0, 0, 0, 1, 1, 2, 2, 2, 0, 0, 1, 1, 2, 1, 2])
+  assert.equal(BOX.length, 25); assert.equal(new Set(BOX).size, 25); const w = WAY.map((_, n) => next(n)); assert.deepEqual(w.map((c) => c.wrong), [0, 0, 0, 0, 0, 1, 1, 2, 2, 2, 0, 0, 1, 1, 2, 1, 2, 2])
   for (const c of w) assert.equal(c.tubes.length, Object.keys(c.parts).length + c.wrong); assert.ok(w.slice(0, 10).every((c) => !flakes(c.parts).length) && w.slice(10).every((c) => flakes(c.parts).length === 1))
   assert.deepEqual(w.flatMap((c) => c.fresh).sort(), [...BOX].sort(), 'every tube is new once'); assert.ok(w.every((c) => c.fresh.length)); for (let n = 0; n < 40; n++) { assert.equal(later(n).tubes, BOX); assert.equal(later(n).wrong, null) } assert.ok(later(0).first && !later(1).first)
 })
@@ -40,4 +41,8 @@ test('flakes make it change with the light, and it only fits if it fits under ev
 test('each kind changes in its own way: metal in brightness, pearl in hue and hardly in brightness', () => {
   const of = (p) => seen(look(p)).map((c) => ({ y: 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], warm: (c[0] - c[2]) / (c[0] + c[1] + c[2]) })), m = of({ silver: 1 }), p = of({ pearl: 1 }), s = seen(look({ shift: 1 }))
   assert.ok(m[0].y > 5 * m[2].y); assert.ok(p[0].y < 2.2 * p[2].y); assert.ok(p[0].warm > p[1].warm && p[1].warm > p[2].warm && p[0].warm - p[2].warm > 0.08); assert.ok(s[0][2] > s[0][1] && s[1][2] > s[1][0] && s[2][1] > s[2][2])
+})
+test('holographic is no pearl: the rainbow is counted, and the words say when it is missing', () => {
+  const p = { holo: 3, violet: 0.12 }, d = judge(p, { pearl: 3, violet: 0.12 }), r = judge({ holo: 2, silver: 1 }, { holo: 1, silver: 2 }); assert.ok(d.rainbow < -14 && d.all > 14, `${d.all}`); assert.match(verdict(d).say, /less rainbow/); assert.ok(r.rainbow < -4 && r.rainbow > d.rainbow)
+  assert.equal(judge({ pearl: 3, rose: 0.4 }, { pearl: 2, rose: 0.4 }).rainbow, 0); assert.equal(look(p).spark.length, 4); assert.equal(next(WAY.length - 1).kind, 'holo')
 })

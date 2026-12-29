@@ -11,29 +11,37 @@ float box(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(
 float window(vec3 r,float soft){vec2 q=r.xy/max(r.z+1.,.05)*2.-uTo+uLean*.55;q=mat2(.97,.24,-.24,.97)*q;vec2 h=vec2(.27,.36);float e=soft+.012,o=smoothstep(e,-e,max(abs(q.x)-h.x,abs(q.y)-h.y));
   o*=1.-.92*max(smoothstep(e+.014,-e+.014,abs(q.x)),smoothstep(e+.014,-e+.014,abs(q.y+.07)))*smoothstep(.30,.0,soft);return o;}
 float around(vec3 r){vec2 k=r.xy+uLean*.3;return .10*smoothstep(-.4,1.2,dot(k,vec2(-.6,.7)))+.05*smoothstep(.2,1.,length(k))+.34*smoothstep(.20,.02,abs(dot(k,vec2(.74,-.52))-.58))*smoothstep(1.,.2,abs(dot(k,vec2(.52,.74))));}
-/** What flakes in a coat mirror, lying in it like tiny panes. face, mid, flop: their colour towards the light, beside it and away from it; spark: how finely and how coarsely they glitter, how gently the light spreads over them. */
-struct Gleam{vec3 face,mid,flop,spark;};
+/** What flakes in a coat mirror, lying in it like tiny panes. face, mid, flop: their colour towards the light, beside it and away from it; spark: how finely and how coarsely they glitter, how gently the light spreads over them, how much of the rainbow is in them. */
+struct Gleam{vec3 face,mid,flop;vec4 spark;};
 float lobe(float a,float soft){return mix(.15+1.75*exp(-a*a*2.3)+.22*exp(-a*a*.55),.42+.62*exp(-a*a*1.1),soft);}
 vec3 path(Gleam g,float a){float t=min(1.,a*.7),s=1.-t;return g.face*s*s+g.mid*2.*s*t+g.flop*t*t;}
-/** Pearl: many thin skins of light, one over the other. Which color comes back depends on how the skin lies to the light and from where one looks: rose, green and blue, one after the other and round again. They are the paint's own three colors, so whatever has been mixed in colors them, too.
- * h: how thick it is there, and round about; z: how much it has been pushed about. Then the flakes have turned with it, and the colors run in bands along every ridge. Sprayed on, it lies evenly. */
-vec3 nacre(Gleam g,vec3 n,vec2 p,vec3 h){
-  vec3 r=reflect(vec3(0.,0.,-1.),n);vec2 q=(r.xy/max(r.z+1.,.05)*2.-uTo+uLean*.55)*.62,w=vec2(0.);if(h.z<=0.)q+=p*vec2(.055,.05);else{vec2 d=vec2(p.x*.34+p.y*.12,p.y*.86-p.x*.10);d+=(noise(d*1.7+9.)-.5)*1.4+h.y*1.2;vec2 e=d*2.4+5.;w=(vec2(noise(d*1.2+3.1),noise(d*1.4+17.7))*.64+vec2(noise(e),noise(e*1.17+9.))*.33-.485)*h.z;}
-  float a=length(q+w*1.7),f=.10+a*.42+w.x*1.5+h.x*1.5+(h.x-h.y)*3.5+dot(uLean,vec2(.22,.16));vec3 k=pow(.5+.5*cos(6.2832*(f-vec3(0.,.3333,.6667))),vec3(1.7));k/=k.x+k.y+k.z;vec3 c=g.face*k.x+g.mid*k.y+g.flop*k.z,all=g.face+g.mid+g.flop;
-  float pure=smoothstep(.12,.70,min(all.r,min(all.g,all.b))/max(max(all.r,max(all.g,all.b)),1e-4));c=max(mix(vec3(dot(c,vec3(.3333))),c,1.+(h.z>0.?.85:.22)*pure),0.);                    // (what has been mixed in keeps its own color: only pure pearl plays with all of them)
-  return c*(.40+.70*exp(-a*a*1.5)+.22*smoothstep(-.03,.05,h.x-h.y))*mix(.80,1.10,smoothstep(-.5,.5,dot(r.xy,uTo)))+vec3(1.,.97,.94)*.28*pure*exp(-a*a*7.)*g.mid.g;}
+/** Pearl, and foil that splits the light. h: how thick it is there, and round about; z: how much it has been pushed about: then its flakes have turned with it, and lie differently from place to place.
+ * z = 0: sprayed on a flat board. There the colors run along the seam, so both halves show the same ones. z < 0: sprayed on a thing.
+ * Pearl is white like the inside of a shell: warm towards the light, then a hint of sea green, a cool gray in the shade. The least furrow turns its flakes, so it shines along every ridge.
+ * Foil throws back one color after the other and then begins again: rose, green, blue, in bands along every ridge. They are the paint's own three, so whatever has been mixed in colors them, too. */
+vec3 skins(Gleam g,vec3 n,vec2 p,vec3 h,float foil){
+  vec2 m=n.xy/max(n.z,.158),to=uLean*.55-uTo,w=vec2(0.),v=w;float z=max(h.z,0.),e=h.x-h.y,far=length(to);vec3 c=vec3(0.),all=g.face+g.mid+g.flop;
+  if(z>0.){vec2 d=vec2(p.x*.34+p.y*.12,p.y*.86-p.x*.10);d+=(noise(d*1.7+9.)-.5)*1.4+h.y*1.2;vec2 f=d*2.4+5.;w=(vec2(noise(d*1.2+3.1),noise(d*1.4+17.7))-.5)*z;v=w*.64+(vec2(noise(f),noise(f*1.17+9.))-.5)*.33*z;}
+  if(foil<1.){float a=length(2.*m*(1.+z*1.6/(1.+8.*dot(m,m)))+to+w*1.8);vec3 k=(z>0.?a+w.x*1.8-e*4.5:h.z<0.?a+dot(p,vec2(.03,.075)):far-p.y*.13)-vec3(.50,1.15,1.95);k=exp(-3.6*k*k)+1e-4;c=(g.face*k.x+g.mid*k.y+g.flop*k.z)/(k.x+k.y+k.z);if(z<=0.)c=max(mix(all/3.,c,1.9),0.);
+    c=(c*(.40+.51*exp(-a*a*.5))+mix(c,vec3(1.05,.99,.93)*max(c.r,max(c.g,c.b)),.65)*.60*exp(-a*a*8.))*(1.+clamp(e*3.4,-.25,.25));}                    // (where the light is brightest it is white, whatever has been mixed in)
+  if(foil>0.){float a=length((2.*m+to)*.62+v*1.7),f=.10+dot(uLean,vec2(.22,.16))+(z>0.?a*.42+v.x*1.5+h.x*1.5+e*3.5:(h.z<0.?a*.72:far*.45)+dot(p,vec2(.035,.135))+dot(uLean,vec2(.45,.35)));vec3 k=pow(.5+.5*cos(6.2832*(f-vec3(0.,.3333,.6667))),vec3(1.7));k/=k.x+k.y+k.z;vec3 b=g.face*k.x+g.mid*k.y+g.flop*k.z;
+    float pure=smoothstep(.12,.70,min(all.r,min(all.g,all.b))/max(max(all.r,max(all.g,all.b)),1e-4));b=max(mix(vec3(dot(b,vec3(.3333))),b,1.+.85*pure),0.);                    // (what has been mixed in keeps its own color: only pure foil plays with all of them)
+    b=b*(.40+.70*exp(-a*a*1.5)+.22*smoothstep(-.03,.05,e))*mix(.80,1.10,smoothstep(-.5,.5,2.*n.z*dot(n.xy,uTo)))+vec3(1.,.97,.94)*.28*pure*exp(-a*a*7.)*g.mid.g;c=mix(c,b,foil);}
+  return c;}
 /** n: how the surface lies; p: the place, for every flake lies a little differently; stir: changes where the coat is moved, and then they lie differently. */
 vec3 flakes(Gleam g,vec3 n,vec2 p,float stir,vec3 h){
-  vec3 c=vec3(0.);float pearl=smoothstep(.70,1.,g.spark.z);if(pearl<.999){
-  vec3 r=reflect(vec3(0.,0.,-1.),n);vec2 q=r.xy/max(r.z+1.,.05)*2.-uTo+uLean*.55;float soft=g.spark.z,cloud=soft>.6?(fbm(vec2(p.x*.16+p.y*.10,p.y*.42-p.x*.20)+3.)-.47)*.30*(soft-.6)*2.5:0.;
+  vec3 c=vec3(0.),r=reflect(vec3(0.,0.,-1.),n);vec2 q=r.xy/max(r.z+1.,.05)*2.-uTo+uLean*.55;float soft=g.spark.z,foil=smoothstep(.08,.80,g.spark.w),skin=max(foil,smoothstep(.70,1.,soft));
   // the fine ones, too small to be told apart: each lies a little differently, so the coat has a grain, and only where the light just gets lost
-  float k=1./max(.0125,uPx*1.9);for(int i=0;i<2;i++){vec2 e=floor(p*k*(i==0?1.:.61)+float(i)*5.3);float a=length(q+(vec2(hash(e+3.1),hash(e+9.7))-.5)*1.5*g.spark.x)+cloud;c+=.5*path(g,max(a,0.))*lobe(a,soft);}
+  if(skin<.999){float k=1./max(.0125,uPx*1.9);for(int i=0;i<2;i++){vec2 e=floor(p*k*(i==0?1.:.61)+float(i)*5.3);float a=length(q+(vec2(hash(e+3.1),hash(e+9.7))-.5)*1.5*g.spark.x);c+=.5*path(g,a)*lobe(a,soft);}}
+  if(skin>0.)c=mix(c,skins(g,n,p,h,foil/skin),skin);
   // the coarse ones, six-sided, each with a flash of its own
   if(g.spark.y>.01){for(int i=0;i<3;i++){float w=float(i),b=w*1.1+.4;vec2 u=mat2(cos(b),sin(b),-sin(b),cos(b))*p*(9.5+w*3.1)+w*17.3,e=floor(u),f=u-e-.5;f-=(vec2(hash(e+1.7),hash(e+5.3))-.5)*.44;float h=hash(e+w*3.7+.5),v=h*6.28;f=abs(mat2(cos(v),sin(v),-sin(v),cos(v))*f);
       float size=mix(.17,.36,hash(e+8.8)),d=max(f.x*.866+f.y*.5,f.y)-size,s=uPx*(9.5+w*3.1),in_=smoothstep(s,-s,d)*step(h,.35+.55*g.spark.y);if(in_>0.){vec2 t=(vec2(hash(e+2.9+stir),hash(e+7.1+stir))-.5)*2.3;float a=length(q+t);
-        vec3 hue=.78+.34*cos(6.2832*(hash(e+4.4)+a*.35+vec3(0.,.33,.67))),m=mix(path(g,.3),vec3(dot(path(g,.3),vec3(.33))),.35)*2.2;c=mix(c,m*hue*(.16+.75*exp(-a*a*2.6)+9.*exp(-a*a*46.)),in_*min(1.,g.spark.y*1.3));}}}}
-  if(pearl>0.)c=mix(c,nacre(g,n,p,h),pearl);return c;}
+        vec3 hue=.78+mix(.34,.70,foil)*cos(6.2832*(hash(e+4.4)+a*.35+vec3(0.,.33,.67))),m=mix(path(g,.3),vec3(dot(path(g,.3),vec3(.33))),.35)*2.2;c=mix(c,m*hue*(.16+.75*exp(-a*a*2.6)+9.*exp(-a*a*46.)),in_*min(1.,g.spark.y*1.3));}}}
+  return c;}
 vec3 flakes(Gleam g,vec3 n,vec2 p,float stir){return flakes(g,n,p,stir,vec3(0.));}
+/** Is there anything in it that gleams? (In red paint only the red of it comes through, so all three count.) */
+bool gleams(Gleam g){return dot(g.face+g.flop,vec3(1.))>.002;}
 float fall(vec2 p){float r=uFar/length(vec3(p-uFrom.xy,uFrom.z));return mix(1.,min(r*r*r,1.8),uFrom.w);}
 vec3 screen(vec3 c){c=max(c,0.)*uLamp;c=mix(c,1.-exp(-(c-.8)*1.2)*.2,step(.8,c)*smoothstep(1.,1.6,max(c.r,max(c.g,c.b))));return mix(c*12.92,1.055*pow(max(c,1e-5),vec3(.4166667))-.055,step(.0031308,c));}
 `
@@ -44,7 +52,7 @@ uniform vec4 uK[21];                // what each paint swallows, twelve bands in
 uniform vec4 uCoverA,uCoverB;       // how strongly each scatters
 uniform vec4 uEye[9];               // twelve bands to red, green, blue
 uniform vec4 uFlakeA,uFlakeB;       // how many flakes there are in each paint
-uniform vec3 uFace[7],uMid[7],uFlop[7],uSpark[7];uniform vec4 uVeilA,uVeilB,uPlainA,uPlainB;
+uniform vec3 uFace[7],uMid[7],uFlop[7];uniform vec4 uSpark[7],uVeilA,uVeilB,uPlainA,uPlainB;
 /** A coat of so much of each paint over a ground that gives back g of every band: its color, how much of the ground it hides, how it gleams. */
 struct Coat{vec3 c;float hides;Gleam m;};
 Coat coat(vec4 a,vec4 b,float g){
@@ -52,7 +60,7 @@ Coat coat(vec4 a,vec4 b,float g){
   for(int i=0;i<3;i++)k[i]=(a.x*uK[i]+a.y*uK[3+i]+a.z*uK[6+i]+a.w*uK[9+i]+b.x*uK[12+i]+b.y*uK[15+i]+b.z*uK[18+i])/S;
   vec3 c=vec3(0.);float d=S*150.;
   for(int i=0;i<3;i++){vec4 A=1.+k[i],B=sqrt(max(A*A-1.,1e-7)),q=B/tanh(clamp(B*d,1e-4,9.)),R=(1.-g*(A-q))/(A-g+q);c+=vec3(dot(R,uEye[i]),dot(R,uEye[3+i]),dot(R,uEye[6+i]));}
-  float hides=1.-exp(-d*1.2);Gleam m=Gleam(vec3(0.),vec3(0.),vec3(0.),vec3(0.));
+  float hides=1.-exp(-d*1.2);Gleam m=Gleam(vec3(0.),vec3(0.),vec3(0.),vec4(0.));
   float fl=dot(a,uFlakeA)+dot(b.xyz,uFlakeB.xyz),h=dot(a,vec4(1.))+b.x+b.y+b.z;
   if(fl>1e-5){vec4 fa=a*uFlakeA/fl,fb=b*uFlakeB/fl;float w[7]=float[7](fa.x,fa.y,fa.z,fa.w,fb.x,fb.y,fb.z);for(int i=0;i<7;i++){m.face+=w[i]*uFace[i];m.mid+=w[i]*uMid[i];m.flop+=w[i]*uFlop[i];m.spark+=w[i]*uSpark[i];}
     float some=(1.-exp(-3.2*fl/h))*(1.-exp(-h*60.));vec4 pa=a*uPlainA,pb=b*uPlainB;vec3 T=vec3(0.);for(int i=0;i<3;i++){vec4 e=exp(-2.6*(pa.x*uK[i]+pa.y*uK[3+i]+pa.z*uK[6+i]+pa.w*uK[9+i]+pb.x*uK[12+i]+pb.y*uK[15+i]+pb.z*uK[18+i])/h);T+=vec3(dot(e,uEye[i]),dot(e,uEye[3+i]),dot(e,uEye[6+i]));}T=max(T,0.)*some;
@@ -92,7 +100,7 @@ void main(){vec2 p=x-uGlass.xy,l=uTo;float s=leaves(x),up=step(.002,uFlip.y);vec
   if(uFlip.x>0.){float in_=smoothstep(uPx,-uPx,box(g,uGlass.zw-.48,.14)*h.z);c=mix(c,vec3(.520,.520,.514)*(1.+.016*(noise(g*60.)-.5)+.012*(fbm(g*2.)-.5))*(1.03+.018*dot(p,l))*(1.-.30*abs(uFlip.y)),in_);}
   o=vec4(c,cover);}`
 
-export const TABLE_F = `${COMMON}${PAINT}${PLACE_}uniform sampler2D uA,uB,uHigh,uLow,uGround,uTA,uTB;uniform float uFresh;uniform vec2 uSize;uniform vec3 uBack,uBackF,uBackM,uBackB,uBackG;uniform float uSpot;      // size: of the field that can carry paint; back: the colour on the other side, and how it gleams
+export const TABLE_F = `${COMMON}${PAINT}${PLACE_}uniform sampler2D uA,uB,uHigh,uLow,uGround,uTA,uTB;uniform float uFresh;uniform vec2 uSize;uniform vec3 uBack,uBackF,uBackM,uBackB;uniform vec4 uBackG;uniform float uSpot;      // size: of the field that can carry paint; back: the colour on the other side, and how it gleams
 float beyond(vec2 g){return max(abs(g.x)-uGlass.z,abs(g.y)-uGlass.w);}                  // the edge of the glass: above 0 is the table
 void main(){vec2 p0=x-uGlass.xy,l=uTo;vec3 h0=onto(p0);vec4 c0=texelFetch(uGround,ivec2(gl_FragCoord.xy),0);vec3 c=c0.rgb;float dark=mix(1.,.045,uSpot);                  // dark: while one looks at the color, light falls on the glass alone, as on a painting in a museum
   vec2 g=h0.xy;float d=box(g,uGlass.zw,.35),in_=smoothstep(uPx,-uPx,d*h0.z);
@@ -100,7 +108,7 @@ void main(){vec2 p0=x-uGlass.xy,l=uTo;vec3 h0=onto(p0);vec4 c0=texelFetch(uGroun
   bool up=uFlip.y>.002,lies=false;float hit=0.;
   // the other side: the colour, laid on behind the glass up to its bevel. As long as one sees it one sees no paint, not on the table either
   if(uFlip.x<=0.){float on=smoothstep(uPx,-uPx,box(g,uGlass.zw-.48,.14)*h0.z);if(on>0.){float dip=noise(g*26.)-noise(g*26.+.18);vec3 b=uBack*(1.+.05*dip);
-      if(uBackF.g+uBackB.g>.001)b+=flakes(Gleam(uBackF,uBackM,uBackB,uBackG),normalize(vec3((g*vec2(-1.,1.)-vec2(-1.6,1.2))*.045+vec2(uFlip.y*.9,0.),1.)),g,0.);
+      Gleam G=Gleam(uBackF,uBackM,uBackB,uBackG);if(gleams(G))b+=flakes(G,normalize(vec3((g*vec2(-1.,1.)-vec2(-1.6,1.2))*.045+vec2(uFlip.y*.9,0.),1.)),g,0.);
       b+=.010*window(normalize(vec3((g-vec2(-uGlass.z*.55,uGlass.w*.5))*vec2(.10,.10)+vec2(-.30+uFlip.y*.8,.32),1.)),.06)+uFlip.y*.10*window(normalize(vec3(g*.05+vec2(uFlip.y-.55,.1),1.)),.12);c=mix(c,b*(1.02+.010*dot(p0,l))*(1.-.42*uFlip.y),on);}
     o=vec4(screen(c*fall(x)*mix(dark,1.,c0.a))+(hash(gl_FragCoord.xy+fract(uT))-.5)/255.,1.);return;}
   if(d<0.)c+=in_*.013*window(normalize(vec3((g-vec2(-uGlass.z*.55,uGlass.w*.5))*vec2(.10,.10)+vec2(-.30,.32),1.)),.06);                                     // the window, faint in the glass
@@ -128,7 +136,7 @@ void main(){vec2 p0=x-uGlass.xy,l=uTo;vec3 h0=onto(p0);vec4 c0=texelFetch(uGroun
       vec3 L=normalize(vec3(l,1.05));float lam=max(0.,dot(nn,L))/L.z,hollow=clamp(1.+(H.x-hl)*2.2,.62,1.12);
       vec3 v=normalize(vec3((uView.xy-x)*.012,1.)),r=reflect(-v,nn);float fr=.04+.96*pow(1.-max(0.,dot(nn,v)),5.),kink=clamp(length(fwidth(nn.xy))*2.2-.10,0.,1.),rough=.045+.30*kink;                  // where the surface bends within one point of the picture, the glint spreads: else it would break into dots
       vec3 q=p*mix(1.,mix(.30,1.,lam)*hollow,.80)*mix(1.,shade,.8);q+=fr*(window(r,rough)*15.*(1.-.86*kink)+window(r,.22)*1.6+around(r)*4.)*mix(1.,shade,.6);
-      if(gl.face.g+gl.flop.g>.001)q+=flakes(gl,nn,g,floor(H.x*22.),vec3(H.x,hl,1.))*mix(1.,shade,.7);
+      if(gleams(gl))q+=flakes(gl,nn,g,floor(H.x*22.),vec3(H.x,hl,1.))*mix(1.,shade,.7);
       c=mix(c,q*mix(shadow(p0,d),1.,in_)*(lies?1.:1.-.38*abs(uFlip.y)),wet);
     }
   }

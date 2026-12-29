@@ -8,7 +8,7 @@ See a color. Flip the palette over. Mix it back from memory, with paint that beh
 
 The color is on the back of the palette. You can turn it over and look as often as you like, but you never see it next to your own. When you think you have it, your paint goes into an airbrush, and you spray the bare half of a board; the color you were after waits on the other half, under paper. Then you pull the paper off. If you remembered well, there is no seam.
 
-It begins with two tubes and nothing but the right ones. Then there are one or two too many. Then come the paints that gleam: gold, silver and copper, pearl, glitter, and two that change their color with the light. And from the eighteenth color on, the whole box of twenty-four lies on the table, the same for every job, and what is asked for gets crazier: pearl with glitter in it, copper that turns green.
+It begins with two tubes and nothing but the right ones. Then there are one or two too many. Then come the paints that gleam: gold, silver and copper, pearl, glitter, two that change their color with the light, and one that splits it into a rainbow. And from the nineteenth color on, the whole box of twenty-five lies on the table, the same for every job, and what is asked for gets crazier: pearl with glitter in it, copper that turns green.
 
 ## How to play
 

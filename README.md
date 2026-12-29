@@ -21,6 +21,8 @@ It says how far apart the two colors are in *steps*. One step is about the small
 
 Up to four steps is good work. Each board also shows how long you took and how much paint you used, next to what is usual for you, so you can watch yourself get closer, faster and thriftier.
 
+**Sound** opens a panel on which every sound is a dab of paint: tap it to let it in or out, push it up to make it louder, and blend as many as you like. There are blades, paints, tings, rain, a fire and a purring cat, eight whole blends to begin with, and for headphones a way to have the knife move around your head. **Just stir** is for when you do not want to match anything; by itself the knife then goes on for as long as you like to watch and listen.
+
 Then change the light over the finished board: daylight, a lamp, an office tube, a candle. A match by day is only a match by day. Two paints can look the same in one light and come apart in the next, if they were mixed from different tubes. **On real things** puts both colors on a toy car, a guitar, a mug and a wall, with a line between them that you can drag.
 
 **Ultra hard** goes one further: you see the color in one light and have to mix it in another.

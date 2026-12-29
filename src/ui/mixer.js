@@ -18,7 +18,7 @@ export class Panel {
   }
   told() { const { muted } = this.sound; this.mute.textContent = muted ? 'Sound is off' : 'Sound is on'; this.mute.setAttribute('aria-pressed', !muted); this.el.classList.toggle('silent', muted) }
   /** A hand that is not there stirs for a moment, so that one hears what one does. */
-  hear(of, long = 5) { this.app.ghost = { of, until: this.app.t + long } }
+  hear(of, long = 5) { if (this.sound.muted) { this.sound.mute(false); this.told() } this.app.ghost = { of, until: this.app.t + long } }
   done() { this.app.kept.sound = this.app.blend.save(); this.keep() }
   show(on) {
     if (on === this.open) return; this.open = on; const { el: P, app } = this; clearTimeout(this.going); if (on) P.hidden = false; void P.offsetHeight; P.classList.toggle('open', on); document.body.classList.toggle('mixing', on); document.getElementById('snd').setAttribute('aria-expanded', on); app.covered(on ? P.offsetHeight : 0)
@@ -38,7 +38,7 @@ export class Panel {
   recipe() { const l = Object.keys(this.app.blend.is).filter((k) => SOUNDS[k].group !== 'rest').map((k) => SOUNDS[k].name); return l.join(', ').replace(/, ([^,]*)$/, ' and $1') + '.' }
   dab(k, name) {
     const { blend } = this.app, d = el('div', { className: 'dab', tabIndex: 0 }, this.paint(k), el('span', { textContent: name }), el('b')); d.setAttribute('role', 'slider'); d.setAttribute('aria-label', name); d.setAttribute('aria-valuemin', 0); d.setAttribute('aria-valuemax', 100); d.setAttribute('aria-orientation', 'vertical')
-    const set = (v) => { blend.set(k, v); if (blend.get(k)) this.last[k] = blend.get(k); this.see(k) }, heard = () => { const { group } = SOUNDS[k]; if (group === 'rest') this.app.sample(k); else if (group !== 'room') this.hear(group) }, turn = () => { set(blend.get(k) ? 0 : this.last[k] || (SOUNDS[k].group === 'rest' ? 50 : 42)); if (blend.get(k)) heard() }
+    const set = (v) => { blend.set(k, v); if (blend.get(k)) this.last[k] = blend.get(k); this.see(k) }, heard = () => { const { group } = SOUNDS[k]; if (group === 'rest') { this.hear('', 0); this.app.sample(k) } else this.hear(group === 'room' ? '' : group) }, turn = () => { set(blend.get(k) ? 0 : this.last[k] || (SOUNDS[k].group === 'rest' ? 50 : 42)); if (blend.get(k)) heard() }
     let from = null; d.addEventListener('pointerdown', (e) => { if (e.button) return; try { d.setPointerCapture(e.pointerId) } catch {} from = { x: e.clientX, y: e.clientY, v: blend.get(k), moved: false }; d.classList.add('held') })
     d.addEventListener('pointermove', (e) => { if (!from) return; const up = from.y - e.clientY; if (!from.moved && Math.abs(up) < 7) return; if (!from.moved) { from.moved = true; from.y = e.clientY; blend.held = k; if (SOUNDS[k].group !== 'rest') heard(); this.know(); return } set(from.v + up * 0.72); if (this.app.ghost) this.app.ghost.until = this.app.t + 3 })
     const end = (e) => { if (!from) return; const { moved } = from; from = null; blend.held = null; d.classList.remove('held'); if (e.type === 'pointercancel') return; if (!moved) turn(); else if (SOUNDS[k].group === 'rest' && blend.get(k)) heard(); this.know(); this.done() }; d.addEventListener('pointerup', end); d.addEventListener('pointercancel', end)
@@ -50,7 +50,7 @@ export class Panel {
   see(k) { const d = this.dabs[k], v = this.app.blend.get(k); if (!d) return; d.style.setProperty('--size', size(v)); d.classList.toggle('on', v > 0); d.lastChild.textContent = v; d.setAttribute('aria-valuenow', v); d.setAttribute('aria-valuetext', v ? String(v) : 'off') }
   /** As long as it is open the dabs move a little with what one hears. */
   frame() {
-    if (!this.open) return; requestAnimationFrame(() => this.frame()); if (this.tab === 'mixes' || (this.beat = !this.beat)) return; const { sound: S, blend: X, t } = this.app
+    if (!this.open) return; requestAnimationFrame(() => this.frame()); { const here = !!this.app.sound.kit?.[1]; if (here !== this.here) { this.here = here; this.line.textContent = here ? (this.new ? HOW : SAYS[this.tab]) : 'The sounds are on their way.' } } if (this.tab === 'mixes' || (this.beat = !this.beat)) return; const { sound: S, blend: X, t } = this.app
     for (const [k, d] of Object.entries(this.dabs)) { const on = X.of(k); if (!on) { if (d.moves) { d.style.removeProperty('--beat'); d.moves = false } continue } const b = S.beds[{ glide: 'blade', lotion: 'paint' }[k] || k], much = b ? Math.min(1, (b.much / Math.max(on, 0.02)) * 2.6) : 0; d.moves = true; d.style.setProperty('--beat', (1 + 0.07 * much * Math.sin(t * 9 + AT[k][0])).toFixed(3)) }
   }
 }

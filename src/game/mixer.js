@@ -11,12 +11,12 @@ export const SOUNDS = Object.fromEntries(GROUPS.flatMap((g) => Object.entries(g.
 const REST = { light: 50, tubes: 50, spray: 50, tape: 50, cloth: 50, flip: 50, notes: 50, buttons: 50 }
 export const MIXES = {
   house: ['House blend', { pearl: 2, shift: 1 }, { ...REST, glide: 24, lotion: 41, spoon: 32 }],
-  butter: ['Buttery', { yellow: 2, white: 1.6 }, { ...REST, butter: 48, cream: 40, glide: 22, spoon: 26 }],
-  scrape: ['Scraping', { copper: 1, pearl: 1, gold: 0.8 }, { ...REST, putty: 46, sand: 30, steel: 26, lotion: 26, tap: 38 }],
+  buttery: ['Buttery', { yellow: 2, white: 1.6 }, { ...REST, butter: 48, cream: 40, glide: 22, spoon: 26 }],
+  scrape: ['Scraping', { ochre: 1, gold: 1.4, orange: 0.25, white: 0.5 }, { ...REST, putty: 46, sand: 30, steel: 26, lotion: 26, tap: 38 }],
   gooey: ['Gooey', { lemon: 1, viridian: 0.6, glitter: 0.6 }, { ...REST, slime: 44, squelch: 34, foam: 30, glide: 18, clink: 30 }],
   glassy: ['Glassy', { holo: 3, cerulean: 0.12 }, { ...REST, plate: 40, razor: 26, lotion: 34, wine: 40, spoon: 34, bell: 26 }],
   rainy: ['Rainy day', { phthalo: 0.3, white: 1.6, silver: 1 }, { ...REST, light: 0, glide: 24, cream: 42, tap: 28, rain: 52, clock: 28 }],
-  fire: ['Fireside', { orange: 1.6, red: 0.6, gold: 1 }, { ...REST, light: 0, glide: 20, butter: 42, cup: 34, fire: 52, purr: 44 }],
+  fireside: ['Fireside', { orange: 1.6, red: 0.6, gold: 1 }, { ...REST, light: 0, glide: 20, butter: 42, cup: 34, fire: 52, purr: 44 }],
   dice: ['Surprise', { ember: 2, violet: 0.1 }, null]
 }
 /** All dabs, in the order in which they stand on public/dabs.webp (tools/dabs/make.mjs). */

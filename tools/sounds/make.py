@@ -1,8 +1,9 @@
-"""Cuts the sounds of the game out of recordings from freesound.org, all of them given away freely (CC0), and lays them one behind the other in one file.
-python make.py <folder with the .mp3 originals> ; writes public/kit.mp3 and src/game/kit.js. What is what: SOURCES, name: number and who recorded it."""
+"""Cuts the sounds of the game out of recordings from freesound.org, all of them given away freely (CC0), and lays them one behind the other: what everybody hears in one file, what one can add on the sound panel in another.
+python make.py <folder with the .mp3 originals> ; writes public/kit.mp3, public/more.mp3 and src/game/kit.js. What is what: SOURCES, name: number and who recorded it."""
 import subprocess, sys, os, json, hashlib, numpy as np
 R = 44100; D = sys.argv[1]; ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-SOURCES = dict(trowel=746796, lotion=740836, glasslid=634152, ketchup=676371, squeeze=680684, scrape1=351366, scrape2=351367, aerosol=516815, tape=568949, glasswood=610391, glasscup=218333, glasswipe=204349, scrub=540972, tinfoil=337524, knifedown=489759, knifedown2=418522, lampsw=463437, hum=638895, match=464052, burning=845462, birds=459491, kalimba=536551, kalimba2=659909, bowl=535950)
+SOURCES = dict(trowel=746796, lotion=740836, glasslid=634152, ketchup=676371, squeeze=680684, scrape1=351366, scrape2=351367, aerosol=516815, tape=568949, glasswood=610391, glasscup=218333, glasswipe=204349, scrub=540972, tinfoil=337524, knifedown=489759, knifedown2=418522, lampsw=463437, hum=638895, match=464052, burning=845462, birds=459491, kalimba=536551, kalimba2=659909, bowl=535950,
+    plate=162267, putty=661219, razor=631968, trowel2=831386, metalglass=466201, butter=542989, foam=699146, paste=676610, wetfood=711416, slime=448893, glasstap=327939, wineglass=835810, glassbell=170237, spoon=667186, rain=872569, fire=444920, purr=866343, clock=517102, sea=431853, wind=718411, cafe=478115)
 def load(f, extra=''): return np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f'{D}/{f}.mp3', *(['-af', extra] if extra else []), '-f', 'f32le', '-ac', '1', '-ar', str(R), '-'], capture_output=True).stdout, np.float32).copy()
 def band(a, lo, hi):
     n = len(a); F = np.fft.rfft(a, 2 * n); f = np.fft.rfftfreq(2 * n, 1 / R); F *= 1 / np.sqrt(1 + (lo / np.maximum(f, 1e-3)) ** 8); F *= 1 / np.sqrt(1 + (f / hi) ** 8); return np.fft.irfft(F)[:n].astype(np.float32)
@@ -44,9 +45,54 @@ for n, l in {
     'bowl': hits('bowl', [(.0, 6.5)], 60, 9000, -21, '', .002, 2.5)
 }.items():
     for i, a in enumerate(l): K[f'{n}{i}'] = a
+# ---- what one can add on the sound panel
+M = {}
+M['plate'] = bed('plate', [(2.0, 3.4), (25.5, 26.4), (28.5, 28.95), (40.0, 41.4), (48.5, 48.95), (50.5, 51.4)], 420, 9500, -22)
+M['putty'] = bed('putty', [(5.0, 7.0), (9.6, 12.0), (14.5, 15.4)], 260, 9000, -22)
+M['razor'] = bed('razor', [(39.0, 41.0), (43.0, 44.6), (56.0, 57.9)], 500, 11000, -22, 'afftdn=nr=14:nf=-56')
+M['trowel'] = bed('trowel2', [(1.5, 2.0), (2.6, 5.0), (6.5, 7.0), (10.0, 11.4)], 420, 10000, -22, 'afftdn=nr=10:nf=-50')
+M['steel'] = bed('metalglass', [(.36, 1.59), (1.74, 2.19), (4.22, 4.80), (5.28, 5.52)], 750, 9000, -22, 'afftdn=nr=16:nf=-46')
+def through(a, kind, f, q): w = 2 * np.pi * f / R; al = np.sin(w) / (2 * q); c = np.cos(w); b = {'band': [al, 0, -al], 'low': [(1 - c) / 2, 1 - c, (1 - c) / 2]}[kind]; from scipy.signal import lfilter; d = 1 + al; return lfilter(np.array(b) / d, np.array([1, -2 * c / d, (1 - al) / d]), a)
+z = np.random.default_rng(3).uniform(-1, 1, int(3.5 * R)); M['sand'] = loud((.7 * through(z, 'band', 1900, .9) + .32 * through(z, 'band', 5200, 2.2) + .5 * through(z, 'low', 260, 1.1)).astype(np.float32), -21, .9)   # the first sound the knife ever had here: nothing but noise
+M['butter'] = bed('butter', [(5.5, 7.4), (38.9, 41.0), (47.0, 49.0)], 170, 8000, -21, 'afftdn=nr=10:nf=-58')
+M['foam'] = bed('foam', [(24.5, 26.0), (38.5, 40.4), (43.5, 45.0), (67.0, 68.6)], 170, 8000, -21, 'afftdn=nr=8:nf=-54')
+M['paste'] = bed('paste', [(.0, 1.4), (6.5, 7.4), (9.5, 11.0), (12.5, 13.5), (18.5, 19.4)], 150, 8000, -21, 'afftdn=nr=8:nf=-54')
+M['squelch'] = bed('wetfood', [(1.28, 2.10), (3.50, 5.55), (6.62, 7.66), (8.12, 8.72), (10.24, 10.84)], 170, 8500, -21, 'afftdn=nr=10:nf=-62')
+M['slime'] = bed('slime', [(.45, 1.05), (1.45, 2.0), (4.4, 5.0), (5.95, 6.4)], 150, 9000, -21)
+def calm(a, much=.8):
+    """Takes the single smacks out of a texture: whatever stands out of its own surroundings."""
+    from scipy import signal; f, t, Z = signal.stft(a, R, nperseg=1024, noverlap=768); m = np.abs(Z); l = signal.medfilt2d(m.astype(np.float32), (1, 21)); g = np.minimum(1, (l * 1.4 + 1e-9) / (m + 1e-9)) ** much; return signal.istft(Z * g, R, nperseg=1024, noverlap=768)[1][:len(a)].astype(np.float32)
+n = int(4.8 * R); again = lambda a: np.tile(a, int(np.ceil(n / len(a))))[:n]; M['cream'] = loud(band(.75 * again(M['putty']) + .45 * again(calm(M['squelch'])) + .75 * again(M['foam']), 120, 2300), -21, .8)   # three of them together, dull and without the smacks
+M['rain'] = bed('rain', [(46.5, 55.5)], 180, 11000, -24, flat=False)
+M['fire'] = bed('fire', [(3.0, 12.5)], 110, 10000, -24, 'afftdn=nr=8:nf=-60', False)
+M['purr'] = bed('purr', [(4.5, 11.5)], 45, 5000, -21, 'afftdn=nr=8:nf=-56', False)
+M['wind'] = bed('wind', [(61.0, 70.0)], 130, 8000, -24)
+M['sea'] = bed('sea', [(62.8, 73.8)], 110, 9000, -24, flat=False)
+M['cafe'] = bed('cafe', [(99.5, 109.0)], 160, 6000, -25, 'afftdn=nr=8:nf=-60', False)
+for n_, l in {
+    'cup': hits('glasscup', [(1.71, 2.06), (8.20, 8.62), (11.31, 11.74), (13.55, 13.98)], 150, 9500, -22, '', .002, .16),
+    'tap': hits('glasstap', [(4.226, 4.426), (5.786, 5.986), (7.316, 7.516), (10.766, 10.966)], 200, 13000, -22, '', .002, .12),
+    'wine': hits('wineglass', [(.426, .726), (.786, 1.086), (1.206, 1.506), (4.376, 4.676)], 400, 13000, -23, '', .002, .18),
+    'bell': hits('glassbell', [(.0, 1.6)], 200, 13000, -24, '', .002, 1.0),
+    'spoon': hits('spoon', [(.045, .30)], 200, 13000, -22, '', .002, .15),
+    'tick': hits('clock', [(1.355, 1.50), (2.365, 2.51), (4.375, 4.52), (5.345, 5.49)], 300, 10000, -24, 'afftdn=nr=14:nf=-54', .003, .08)
+}.items():
+    for i, a in enumerate(l): M[f'{n_}{i}'] = a
+def ear(a, hits=False):
+    """How loud it seems to an ear (curve A), in decibels: all of it, or for a single hit its loudest eighth of a second."""
+    n = len(a); F = np.fft.rfft(a, 2 * n); f = np.fft.rfftfreq(2 * n, 1 / R); w = 1.2589 * 12194 ** 2 * f ** 4 / ((f ** 2 + 20.6 ** 2) * np.sqrt((f ** 2 + 107.7 ** 2) * (f ** 2 + 737.9 ** 2)) * (f ** 2 + 12194 ** 2)); a = np.fft.irfft(F * w)[:n]
+    if hits: k = int(.125 * R); a = np.concatenate([a, np.zeros(k)]); return float(10 * np.log10(np.convolve(a ** 2, np.ones(k) / k, 'valid').max() + 1e-12))
+    return float(20 * np.log10(rms(a)))
 def pitch(a): b = a[int(.05 * R):int(.05 * R) + 65536]; F = np.abs(np.fft.rfft(b * np.hanning(len(b)), 1 << 18)); f = np.fft.rfftfreq(1 << 18, 1 / R); m = (f > 70) & (f < 2000); return float(f[m][F[m].argmax()])
-gap = np.zeros(int(.07 * R), np.float32); mark = np.zeros(int(.3 * R), np.float32); mark[int(.1 * R)] = .95; out = [mark]; at = len(mark); MAP = {}
-for n, a in K.items(): MAP[n] = [round(at / R, 4), round(len(a) / R, 4)]; out += [a.astype(np.float32), gap]; at += len(a) + len(gap)
-x = np.concatenate(out); p = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ac', '1', '-ar', str(R), '-i', '-', '-c:a', 'libmp3lame', '-b:a', '80k', f'{ROOT}/public/kit.mp3'], stdin=subprocess.PIPE); p.communicate(x.tobytes())
-tones = {n: round(pitch(K[n]), 2) for n in ('key0', 'key1', 'bowl0')}; open(f'{ROOT}/src/game/kit.js', 'w').write('// Written by tools/sounds/make.py: where each sound lies in public/kit.mp3, from when and how long (seconds), and which note the three that sing have (hertz).\nexport const KIT = ' + json.dumps(MAP) + '\nexport const NOTE = ' + json.dumps(tones) + '\nexport const CUT = \'' + hashlib.sha1(open(f'{ROOT}/public/kit.mp3', 'rb').read()).hexdigest()[:8] + '\' // changes whenever the file does\n')
-print(len(K), 'sounds,', round(len(x) / R, 1), 's,', os.path.getsize(f'{ROOT}/public/kit.mp3') // 1024, 'KB', tones); [print(f'{n:9s} {len(a) / R:.2f}s rms {20 * np.log10(rms(a)):.0f} peak {20 * np.log10(np.abs(a).max()):.0f}') for n, a in K.items() if n in ('blade', 'paint', 'ting0', 'tape', 'squirt0', 'land0', 'key0', 'birds', 'drop0', 'foil0')]
+gap = np.zeros(int(.07 * R), np.float32); mark = np.zeros(int(.3 * R), np.float32); mark[int(.1 * R)] = .95
+def write(l, name, kbit):
+    """Lays them one behind the other; gives where each lies."""
+    out = [mark]; at = len(mark); m = {}
+    for n, a in l.items(): m[n] = [round(at / R, 4), round(len(a) / R, 4)]; out += [a.astype(np.float32), gap]; at += len(a) + len(gap)
+    x = np.concatenate(out); p = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ac', '1', '-ar', str(R), '-i', '-', '-c:a', 'libmp3lame', '-b:a', f'{kbit}k', f'{ROOT}/public/{name}.mp3'], stdin=subprocess.PIPE); p.communicate(x.tobytes()); print(name, len(l), 'sounds,', round(len(x) / R, 1), 's,', os.path.getsize(f'{ROOT}/public/{name}.mp3') // 1024, 'KB'); return m
+MAP, MORE = write(K, 'kit', 80), write(M, 'more', 80)
+# those that do the same are equally loud at the same place of their sliders: compared with the one the game has by itself
+one = {'blade': ['plate', 'putty', 'razor', 'trowel', 'steel', 'sand'], 'paint': ['cream', 'butter', 'foam', 'paste', 'slime', 'squelch'], 'birds': ['rain', 'fire', 'purr', 'wind', 'sea', 'cafe']}
+EVEN = {n: round(10 ** ((ear(K[like]) - ear(M[n])) / 20), 3) for like, l in one.items() for n in l}; mean = lambda D, n: np.mean([ear(a, True) for k, a in D.items() if k.rstrip('0123456789') == n]); EVEN.update({n: round(10 ** ((mean(K, 'ting') - mean({**K, **M}, n)) / 20), 3) for n in ('cup', 'tap', 'wine', 'bell', 'spoon', 'clink', 'tick')})
+cut = lambda f: hashlib.sha1(open(f'{ROOT}/public/{f}.mp3', 'rb').read()).hexdigest()[:8]; tones = {n: round(pitch(K[n]), 2) for n in ('key0', 'key1', 'bowl0')}
+open(f'{ROOT}/src/game/kit.js', 'w').write('// Written by tools/sounds/make.py: where each sound lies in public/kit.mp3 and public/more.mp3, from when and how long (seconds), which note the three that sing have (hertz), and what makes those that do the same equally loud to an ear.\nexport const KIT = ' + json.dumps(MAP) + '\nexport const MORE = ' + json.dumps(MORE) + '\nexport const NOTE = ' + json.dumps(tones) + '\nexport const EVEN = ' + json.dumps(EVEN) + "\nexport const CUT = '" + cut('kit') + "', CUT_MORE = '" + cut('more') + "' // change whenever the files do\n"); print(EVEN)

@@ -13,7 +13,8 @@ import { Things, THINGS } from './render/things.js'
 import { BOX, next, ultra, apart, apartIn, today, day } from './game/colours.js'
 import { verdict, recipe, lit, tally, form } from './game/words.js'
 import { Sound } from './sound.js'
-import { CUT } from './game/kit.js'
+import { CUT, EVEN } from './game/kit.js'
+import { Blend, GROUPS } from './game/mixer.js'
 
 let canvas = document.getElementById('gl')
 const $ = (id) => document.getElementById(id), { min, max, hypot, sin, cos, exp, abs, sqrt, PI } = Math, ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t))
@@ -34,11 +35,12 @@ kept.n ??= 0; kept.salt ??= Math.floor(Math.random() * 1e6); kept.seams ??= []
 if (!kept.way) { kept.n = 0; kept.way = 1; keep() } // the way into the box is new: everybody begins at its beginning
 if (kept.way < 2) { if (kept.n > 17) (kept.n++, (kept.box = 24)); kept.way = 2; keep() } // one more tube at its end: whoever has the whole box already finds it in there
 { const j = +new URLSearchParams(location.search).get('job'); if (j > 0) { kept.n = Math.floor(j) - 1; keep(); history.replaceState(null, '', location.pathname) } } // ?job=18 begins there
+const ALL = Object.fromEntries(GROUPS.map((g) => [g.key, Object.keys(g.all)])) // every sound one can mix, by group
 const shade = (parts) => { const l = look(parts); return hex(seen(l)[1]) } // a color as a screen can show it on its own, without the light moving over it
 
 class App {
   constructor(gl, P) {
-    Object.assign(this, { gl, t: 0, s: 0, scale: 1, state: '', lean: [0, 0], to: [0, 0], cam: null, flip: 0, tubes: [], done: [], brush: { x: 14, y: 9, a: 0.5, lift: 1, press: 0, full: 0, sway: 0, on: 0 }, target: null, mine: null, looks: 0, ring: { x: 0, y: 0, r: 1.5, on: 0 }, light: 'day', lit: null, hover: null, noted: null, dawn: 1, shone: '', place: 'palette', sel: -1, small: '', finger: false, dragged: false, rush: 0, spent: 0, clock: 0, pair: ['day', 'day'], sound: new Sound(`${import.meta.env?.BASE_URL || '/'}kit.mp3?${CUT}`) }); if (kept.mute) this.sound.mute(true)
+    Object.assign(this, { gl, t: 0, s: 0, scale: 1, state: '', lean: [0, 0], to: [0, 0], cam: null, flip: 0, tubes: [], done: [], brush: { x: 14, y: 9, a: 0.5, lift: 1, press: 0, full: 0, sway: 0, on: 0 }, target: null, mine: null, looks: 0, ring: { x: 0, y: 0, r: 1.5, on: 0 }, light: 'day', lit: null, hover: null, noted: null, dawn: 1, shone: '', place: 'palette', sel: -1, small: '', finger: false, dragged: false, rush: 0, spent: 0, clock: 0, pair: ['day', 'day'], blend: new Blend(kept.sound), sound: new Sound(`${import.meta.env?.BASE_URL || '/'}kit.mp3?${CUT}`, (part) => this.blend.of(part)) }); this.sound.v = (this.blend.v / 50) ** 2; if (kept.mute) this.sound.mute(true)
     const small = min(innerWidth, innerHeight) < 600; this.glass = new Glass(gl, P.glass, 10.4, gentle > 1 ? 50 : small ? 75 : 100, 1.3, no); this.table = new Table(gl, canvas, P.table); this.card = new Card(gl, P.card); this.things = new Things(gl); this.knife = new Knife(this.glass)
     this.hands(); addEventListener('resize', () => (this.w = 0)); this.layout(); this.title()
   }
@@ -47,7 +49,7 @@ class App {
     const w = innerWidth, h = innerHeight, d = min(devicePixelRatio || 1, 2, sqrt((gentle > 1 ? 1.2e6 : lean.level ? 1.9e6 : touch ? 3.4e6 : 9e6) / max(w * h, 1))) * this.scale; if (this.w === w && this.h === h && this.d === d) return; if (this.state === 'things' && this.w) this.split *= w / this.w
     const wide = w / h >= 1.12, turned = this.wide !== wide; Object.assign(this, { w, h, d, wide }); canvas.width = Math.round(w * d); canvas.height = Math.round(h * d)
     if (wide) { const Z = max(12.7, (24.8 * h) / w), W = (Z * w) / h, L = min(7, W - 19.2), s = (W - L - 17.6) / 2, b = (W - L - 14) / 2; this.at = { palette: { x: W / 2 - s - L - 5.9, y: 0, z: Z }, board: { x: BOARD + W / 2 - b - L - 7.4, y: 0, z: Z } }; this.words = { palette: [s, 1.35, L, Z - 1.3], board: [b, 1.35, L, Z - 1.3] }; this.cardAt = { x: BOARD, y: 0, a: 0 } }
-    else { const W = max(11.3, (22.5 * w) / h), Z = (W * h) / w, m = (W - 10.4) / 2; this.at = { palette: { x: 0, y: 8.05 - Z / 2, z: Z }, board: { x: BOARD, y: 9.95 - Z / 2, z: Z } }; this.words = { palette: [m, 0.4, 10.4, 19.3], board: [m, 0.4, 10.4, 19.3] }; this.cardAt = { x: BOARD, y: 0, a: -PI / 2 } }
+    else { const W = max(11.3, (22.5 * w) / h), Z = (W * h) / w, m = (W - 10.4) / 2; this.at = { palette: { x: 0, y: min(8.05, this.sheet ? 5.2 + max(0.25, (Z * (1 - this.sheet / h) - 10.4) / 2) : 99) - Z / 2, z: Z }, board: { x: BOARD, y: 9.95 - Z / 2, z: Z } }; this.words = { palette: [m, 0.4, 10.4, 19.3], board: [m, 0.4, 10.4, 19.3] }; this.cardAt = { x: BOARD, y: 0, a: -PI / 2 } }
     this.unit = w / ((this.at.palette.z * w) / h); this.cam = { ...this.at[this.place || 'palette'] }; if (turned) this.home(); this.put()
   }
   /** Lays the words and buttons where they belong. */
@@ -206,6 +208,14 @@ class App {
     const flame = this.light === 'candle' && !still, n = flame ? 0.5 + 0.5 * sin(this.t * 7.3 + 2 * sin(this.t * 2.1)) * sin(this.t * 3.1 + 1) : 0.5, bright = ease(this.dawn) * (flame ? 1 - 0.09 * n - 0.05 * sin(this.t * 11.3) * sin(this.t * 1.7) : 1); T.flame += (n - T.flame) * 0.25; if (k) { lights = [[k.from, GOES(k.t), LIGHTS[k.from].rgb], [k.to, COMES[k.to](k.t), LIGHTS[k.to].rgb]].filter((l) => l[1] > 0.001); if (k.t >= 1) this.lit = null }
     const key = [this.light, bright.toFixed(3), this.place, !!k].join(); if (key === this.shone && !k) return; this.shone = key; T.lit(lights?.length ? lights : [[this.light, 1, LIGHTS[this.light].rgb]], this.place || 'palette', bright); if (k || this.seen_ !== this.light) { this.seen_ = this.light; this.tint() }
   }
+  // ---------------------------------------------------------------- the sound panel
+  /** It is only sent for when somebody opens it. */
+  async mixer(on) { if (on && !this.panel) { const { Panel } = await import('./ui/mixer.js'), g = this, s = { get muted() { return !!kept.mute }, mute: (m) => g.silence(m) }; this.kept = kept; this.panel ||= new Panel(this, s, keep) } this.panel?.show(on) }
+  silence(m) { kept.mute = m; this.sound.mute(m); this.told(); keep(); this.panel?.told() }
+  /** So many points at the bottom are covered by it. Held upright, the glass moves up until one sees all of it, so that one can stir while one mixes. */
+  covered(points) { this.sheet = points; if (this.wide) return; const from = { ...this.cam }; this.w = 0; this.layout(); this.cam = from; this.trip = { from, t: 0 } }
+  /** How one of the things sounds that are not at hand just now. */
+  sample(k) { const S = this.sound; if (k === 'tubes') { S.hit('drop', 0.24); S.hit('squirt', 0.36, { at: 0.16, lp: 4200 }) } else if (k === 'cloth') this.rub(); else if (k === 'flip') { S.whoosh(0.85); S.hit('land', 0.46, { rate: 0.64, at: 0.8 }) } else if (k === 'notes') S.seam(2.4); else if (k === 'buttons') S.hit('switch', 0.4); else this.ghost = { of: k, until: this.t + 1.1 } }
   /** What the colors look like in the light that is on: the one on the back of the palette, those on the board, the one in the cup. */
   tint() { const { see } = this.table; if (this.target) this.table.back = look(this.target, see); if (this.mine) { this.card.here = look(this.target, see); this.card.yours = look(this.mine, see) } }
   /** The room is there: the table is walnut now, and it grows light. */
@@ -220,7 +230,7 @@ class App {
       if (!touch) canvas.style.cursor = this.cursor(p)
     })
     for (const k of ['pointerdown', 'pointerup', 'touchend']) addEventListener(k, () => this.sound.wake(), true); addEventListener('keydown', () => this.sound.wake(), true); document.addEventListener('visibilitychange', () => { const c = this.sound.c; if (c) document.hidden ? c.suspend() : c.resume() })
-    const S = $('snd'), told = () => (S.textContent = kept.mute ? 'Sound is off' : 'Sound is on'); told(); S.onclick = () => { kept.mute = !kept.mute; this.sound.mute(kept.mute); told(); keep(); S.blur() }
+    const S = $('snd'); this.told = () => (S.textContent = kept.mute ? 'Sound is off' : 'Sound'); this.told(); S.setAttribute('aria-expanded', false); S.onclick = () => { S.blur(); this.mixer(true) }
     canvas.addEventListener('pointerdown', (e) => {
       const p = this.view(e); this.last = p; this.finger = e.pointerType === 'touch'; try { canvas.setPointerCapture(e.pointerId) } catch {}
       if (this.demo) { this.demo = 0; knife.up(); this.lay_() }
@@ -246,7 +256,7 @@ class App {
     addEventListener('contextmenu', (e) => e.preventDefault())
     addEventListener('keydown', (e) => {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return; const main = document.querySelector('button.main:not(:disabled)'), n = '123456789'.indexOf(e.key)
-      if (e.key === ' ' && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); if (this.state === 'mix') this.peek(); else if (this.state === 'look') this.mix(); else if (this.state === 'spray') this.auto ??= 0; else main?.click() } else if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') { if (this.state === 'spray') this.auto ??= 0; else main?.click() } else if (n >= 0 && this.hot() && this.tubes[n]) { if (this.inHand) this.lay_(); this.tubes[n].squeeze() } else if (e.key.startsWith('Arrow') && this.state === 'things') { e.preventDefault(); const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key] || 0; this.split = max(8, min(innerWidth - 8, this.split + d * innerWidth * 0.03)) } else if (e.key.startsWith('Arrow') && this.hot()) { e.preventDefault(); this.choose(e.key) } else if (e.key === 'c' && this.hot() && this.tubes[this.sel]) { if (this.inHand) this.lay_(); this.tubes[this.sel].squeeze() } else if (e.key === 'x' && this.hot() && !knife.down) this.stirs = 0; else if (e.key === 'z') this.undo(); else if (e.key === 's' && this.hot()) this.other(); else if (e.key === 'm') $('snd').click(); else if (e.key === 'Escape') this.lay_(); else if (e.key === 'l' && !$('lights').hidden) { const k = Object.keys(LIGHTS); this.shine(k[(k.indexOf(this.light) + 1) % k.length]) }
+      if (e.key === ' ' && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); if (this.state === 'mix') this.peek(); else if (this.state === 'look') this.mix(); else if (this.state === 'spray') this.auto ??= 0; else main?.click() } else if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') { if (this.state === 'spray') this.auto ??= 0; else main?.click() } else if (n >= 0 && this.hot() && this.tubes[n]) { if (this.inHand) this.lay_(); this.tubes[n].squeeze() } else if (e.key.startsWith('Arrow') && this.state === 'things') { e.preventDefault(); const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key] || 0; this.split = max(8, min(innerWidth - 8, this.split + d * innerWidth * 0.03)) } else if (e.key.startsWith('Arrow') && this.hot()) { e.preventDefault(); this.choose(e.key) } else if (e.key === 'c' && this.hot() && this.tubes[this.sel]) { if (this.inHand) this.lay_(); this.tubes[this.sel].squeeze() } else if (e.key === 'x' && this.hot() && !knife.down) this.stirs = 0; else if (e.key === 'z') this.undo(); else if (e.key === 's' && this.hot()) this.other(); else if (e.key === 'm') this.silence(!kept.mute); else if (e.key === 'Escape') this.lay_(); else if (e.key === 'l' && !$('lights').hidden) { const k = Object.keys(LIGHTS); this.shine(k[(k.indexOf(this.light) + 1) % k.length]) }
     })
     addEventListener('keyup', (e) => { if (e.key === 'x' && this.stirs !== undefined) { this.stirs = undefined; knife.up() } const t = this.tubes[e.key === 'c' ? this.sel : '123456789'.indexOf(e.key)]; if (t?.pressed && t !== this.inHand) t.let() })
   }
@@ -262,21 +272,34 @@ class App {
   cursor(p) { return this.state === 'spray' || this.state === 'pick' ? 'none' : this.state === 'peel' ? (this.pull ? 'grabbing' : 'grab') : !this.hot() ? 'default' : this.inHand ? 'none' : this.tube ? 'grabbing' : this.under(p) || this.aims(p) ? 'grab' : max(abs(p[0]), abs(p[1])) < 5.9 ? 'none' : 'default' }
   // ---------------------------------------------------------------- what one hears
   hear(dt) {
-    const { sound: S, knife: k, card, glass: g } = this; if (!S.c) return; const W = (this.cam.z * this.w) / this.h, pan = (x) => max(-0.7, min(0.7, ((x - this.cam.x) / W) * 1.3)), v = k.down ? k.speed : 0, sc = k.tool.name === 'scraper', on = k.at && max(abs(k.at[0]), abs(k.at[1])) < g.rim + 0.2, p = k.at ? pan(k.at[0]) : 0, go = min(1, v / 45)
-    if (k.down && (this.felt = (this.felt || 0) + 1) % 3 === 0) this.depth = g.inside(k.at[0], k.at[1], 0.9).reduce((a, b) => a + b, 0) / 2.5; const wet = min(1, (this.depth || 0) / 0.05)                 // how thick the paint lies under the blade
-    // steel meets glass: a small ting, clear where the glass is bare, dull where the paint lies thick. Where the blade comes down and goes up, at the edge of the glass, and where a stroke turns sharply
-    const ting = (much, o = {}) => S.hit('ting', much, { pan: p, wet: 0.7, rate: (sc ? 0.84 : 1) * (0.95 + 0.11 * Math.random()), lp: 2200 + 9500 * (1 - wet) ** 2, ...o }), over = k.down && k.at && max(abs(k.at[0]), abs(k.at[1])) > g.rim - 0.12
-    if (k.down !== this.held_ && !this.demo) k.down ? ting(0.05 + 0.10 * (1 - wet)) : ting(0.02 + 0.035 * (1 - wet), { rate: 1.12 }); else if (k.down && over !== this.over_ && v > 4) ting(0.07 + 0.07 * min(1, v / 40), { rate: 0.9 }); this.held_ = k.down; this.over_ = over
-    if (k.down && k.at) { const a = (this.at_ ||= [...k.at]), dx = k.at[0] - a[0], dy = k.at[1] - a[1], l = hypot(dx, dy); if (l > 0.12) { const w = this.way_; if (w && w[0] * dx + w[1] * dy < -0.3 * l && v > 9 && this.t - (this.turned || 0) > 0.17) { this.turned = this.t; ting(0.024 + 0.034 * go, { rate: 1.05 + 0.15 * Math.random(), long: 0.14 }) } this.way_ = [dx / l, dy / l]; this.at_ = [...k.at] } } else this.at_ = this.way_ = null
+    const { sound: S, blend: X, knife: k, card, glass: g } = this; X.step(dt); if (!S.c) return; if (X.more) S.more(); if (X.around !== S.around) S.head(X.around); const W = (this.cam.z * this.w) / this.h, pan = (x) => max(-0.7, min(0.7, ((x - this.cam.x) / W) * 1.3)), go_ = this.t * 2.1
+    // nobody stirs, but somebody is mixing sounds: then a hand goes round that is not there, or one would hear nothing of it
+    const G = !k.down && this.ghost?.until > this.t ? this.ghost.of : '', at = G ? [3.4 * cos(go_), 3.2 * sin(go_ * 0.93)] : k.at, v = k.down ? k.speed : ['blade', 'paint', 'all'].includes(G) ? 14 + 9 * sin(go_ * 1.7) : 0, sc = k.tool.name === 'scraper', on = !!G || (at && max(abs(at[0]), abs(at[1])) < g.rim + 0.2), p = G ? at[0] * 0.12 : at ? pan(at[0]) : 0, go = min(1, v / 45)
+    if (k.down && (this.felt = (this.felt || 0) + 1) % 3 === 0) this.depth = g.inside(k.at[0], k.at[1], 0.9).reduce((a, b) => a + b, 0) / 2.5; const wet = G ? { blade: 0.45, all: 0.75 }[G] ?? 0.95 : min(1, (this.depth || 0) / 0.05)                 // how thick the paint lies under the blade
+    if (at && (k.down || G)) S.place(at[0] / 5.2, at[1] / 5.2)
+    // steel meets glass: a small ting, clear where the glass is bare, dull where the paint lies thick. Where the blade comes down and goes up, at the edge of the glass, and where a stroke turns sharply. Of several kinds one takes its turn, the louder ones more often
+    const kinds = X.on('glass'), ting = (much, o = {}) => {
+      if (!kinds.length) return; let r = Math.random() * kinds.reduce((s, [, f]) => s + f, 0), i = 0; while (i < kinds.length - 1 && (r -= kinds[i][1]) > 0) i++; const [n, f] = kinds[i], how = { pan: p, wet: 0.7, rate: (sc ? 0.84 : 1) * (0.95 + 0.11 * Math.random()), lp: 2200 + 9500 * (1 - wet) ** 2, hand: true, ...o }
+      if (n === 'key') S.note([293.66, 329.63, 369.99, 440, 493.88, 587.33][Math.floor(Math.random() * 6)], much * f * 0.9, 0, p, 'key', { hand: true }); else S.hit(n === 'slab' ? 'ting' : n, much * f * (EVEN[n] ?? 1), how)
+    }
+    if ((G === 'glass' && this.t - (this.turned || 0) > 0.6) || (G === 'all' && this.t - (this.turned || 0) > 1.7)) { this.turned = this.t; ting(G === 'all' ? 0.11 : 0.17, { lp: 9000 }) }
+    const over = k.down && k.at && max(abs(k.at[0]), abs(k.at[1])) > g.rim - 0.12
+    if (k.down !== this.held_ && !this.demo) k.down ? ting(0.074 + 0.147 * (1 - wet)) : ting(0.03 + 0.051 * (1 - wet), { rate: 1.12 }); else if (k.down && over !== this.over_ && v > 4) ting(0.103 + 0.103 * min(1, v / 40), { rate: 0.9 }); this.held_ = k.down; this.over_ = over
+    if (k.down && k.at) { const a = (this.at_ ||= [...k.at]), dx = k.at[0] - a[0], dy = k.at[1] - a[1], l = hypot(dx, dy); if (l > 0.12) { const w = this.way_; if (w && w[0] * dx + w[1] * dy < -0.3 * l && v > 9 && this.t - (this.turned || 0) > 0.17) { this.turned = this.t; ting(0.035 + 0.05 * go, { rate: 1.05 + 0.15 * Math.random(), long: 0.14 }) } this.way_ = [dx / l, dy / l]; this.at_ = [...k.at] } } else this.at_ = this.way_ = null
     // tubes: a press begins with a small sound, and as long as it goes on there is more of it now and then
     let give = 0; for (const t of this.tubes) { if (t.flows) { give = 1; if (!t.sings) { t.sings = 0.001; S.hit('drop', 0.24, { pan: pan(t.at.x), rate: 1 + 0.2 * Math.random() }) } else if ((t.sings += dt) > (t.again || 0.16)) { S.hit('squirt', 0.30 + 0.1 * Math.random(), { pan: pan(t.at.x), rate: 0.85 + 0.25 * Math.random(), lp: 4200 }); t.again = t.sings + 0.34 + 0.3 * Math.random() } } else { t.sings = 0; t.again = 0 } if (t.high && t.lift < 0.06) { t.high = false; S.hit('foil', 0.09, { rate: 0.8, lp: 3000, pan: 0.4 }); S.thud(0.12, 128, 0.07) } else if (t.lift > 0.4) t.high = true }
-    // the paint, soft and thick, and only just to be heard the blade that slides on the glass under it: muffled where the paint is thick, clear where the glass is bare
-    const load = this.state === 'load' && this.s > 0.35 && this.s < 1.5; S.bed('blade', on ? go ** 0.8 * (sc ? 0.176 : 0.123) * (1 - 0.30 * wet) * (this.sweeps ? 0.6 : 1) : 0, { rate: (sc ? 0.76 : 0.96) + 0.24 * go, pan: p, lp: 3400 + 7000 * go - wet * (500 + 1800 * go) })
-    S.bed('paint', load ? 0.10 : max(wet * (0.027 * min(1, v / 2) + 0.313 * go ** 0.75), give * 0.05), { rate: load ? 1.5 : give && !v ? 0.62 : 0.8 + 0.34 * go, pan: load ? pan(this.ring.x) : p, lp: load ? 5000 : 1400 + 3600 * go })
-    S.bed('spray', this.mist ? 0.40 : 0, { pan: this.brush.on ? pan(this.brush.x) : 0, lp: 9500 })
-    const pull = max(0, card.off - (this.was || 0)) / max(dt, 1e-3); this.was = card.off; S.bed('tape', this.state === 'peel' ? min(0.85, pull * 1.15) : 0, { at: card.off, rate: 0.9 + min(1, pull) * 0.25, grain: 0.09 })
+    // the paint, thick and soft, and under it the blade that slides on the glass: muffled where the paint is thick, clear where the glass is bare
+    const load = this.state === 'load' && this.s > 0.35 && this.s < 1.5, slides = on ? go ** 0.8 * (sc ? 0.8 : 0.56) * (1 - 0.30 * wet) * (this.sweeps ? 0.6 : 1) : 0, spreads = wet * (0.04 * min(1, v / 2) + 0.46 * go ** 0.75)
+    for (const n of ALL.blade) S.bed(n === 'glide' ? 'blade' : n, slides * X.of(n) * (EVEN[n] ?? 1), { rate: (sc ? 0.76 : 0.96) + 0.24 * go, pan: p, lp: 3400 + 7000 * go - wet * (500 + 1800 * go), hand: true })
+    for (const n of ALL.paint) S.bed(n === 'lotion' ? 'paint' : n, spreads * X.of(n) * (EVEN[n] ?? 1), { rate: 0.8 + 0.34 * go, pan: p, lp: 1400 + 3600 * go, hand: true })
+    S.bed('paint', load ? 0.10 * X.of('spray') : give * 0.05 * X.of('tubes'), { as: 'flows', rate: load ? 1.5 : 0.62, pan: load ? pan(this.ring.x) : p, lp: load ? 5000 : 1300 })
+    S.bed('spray', this.mist || G === 'spray' ? 0.40 : 0, { pan: this.brush.on ? pan(this.brush.x) : 0, lp: 9500 })
+    const pull = max(0, card.off - (this.was || 0)) / max(dt, 1e-3); this.was = card.off; S.bed('tape', this.state === 'peel' ? min(0.85, pull * 1.15) : G === 'tape' ? 0.6 : 0, { at: G === 'tape' ? (this.t * 0.8) % 1 : card.off, rate: 0.9 + min(1, pull) * 0.25, grain: 0.09 })
     // the room itself, very softly: birds outside by day, the tube hums, the candle crackles
-    const L = this.light, calm = this.lit ? 0 : 1, quiet = 1 - 0.6 * (this.table.spot || 0); S.bed('birds', L === 'day' && this.table.room ? 0.055 * calm * quiet : 0, { grain: 2.4, wet: 1.4, pan: -0.5, at: (this.t % 40) / 40 }); S.bed('hum', L === 'tube' ? 0.050 * calm : 0, { grain: 0.8, wet: 0.2 }); S.bed('crackle', L === 'candle' ? 0.10 * calm : 0, { grain: 0.7, pan: 0.5 })
+    const L = this.light, calm = (this.lit ? 0 : 1) * X.of('light'), quiet = 1 - 0.6 * (this.table.spot || 0); S.bed('birds', L === 'day' && this.table.room ? 0.055 * calm * quiet : 0, { grain: 2.4, wet: 1.4, pan: -0.5, at: (this.t % 40) / 40 }); S.bed('hum', L === 'tube' ? 0.050 * calm : 0, { grain: 0.8, wet: 0.2 }); S.bed('crackle', L === 'candle' ? 0.10 * calm : 0, { grain: 0.7, pan: 0.5 })
+    // and what else somebody has asked for
+    for (const n of ALL.room) if (EVEN[n]) S.bed(n, X.of(n) * 0.10 * EVEN[n], { grain: 2.4, wet: 0.25, lp: 16000, pan: n === 'fire' ? 0.35 : n === 'purr' ? -0.3 : 0 })
+    if (X.of('clock') && (this.ticks = (this.ticks || 0) + dt) > 1) { this.ticks %= 1; this.tock = ((this.tock || 0) + 1) % 4; S.hit('tick' + this.tock, X.of('clock') * 0.045 * EVEN.tick, { pan: 0.45, wet: 0.9 }) }
   }
   // ---------------------------------------------------------------- one moment
   frame(dt) {

@@ -120,3 +120,43 @@ button.main.pic { font-size: 0.92em; background: #fffdf4; }
 #line span { position: absolute; top: calc(50% - 0.72em); white-space: nowrap; } #line .l { right: 34px; } #line .r { left: 34px; }
 .tall #line { font-size: 14px; }
 .tall #picks { position: fixed; left: 0; right: 0; top: calc(var(--m) - 4px); margin: 0; justify-content: center; }
+/* the sound panel: dabs of real paint on dark wood. On a phone it is a drawer at the bottom, and the glass moves up */
+#snd[aria-expanded='true'] { visibility: hidden; }
+#mixer { position: absolute; left: 14px; bottom: 14px; width: clamp(330px, calc(var(--x) + var(--w) - 6px), 460px); padding: 12px 14px 14px; color: #f4ead9; background: #1a120df2; box-shadow: 0 10px 40px #0009, inset 0 1px #ffffff14; border-radius: 5px; display: grid; gap: 10px; font-size: 15px; opacity: 0; transform: translateY(18px); transition: opacity 0.22s, transform 0.28s cubic-bezier(0.2, 0.8, 0.3, 1); }
+#mixer[hidden] { display: none; }
+#mixer.open { opacity: 1; transform: none; }
+#mixer button { clip-path: none; color: inherit; background: none; font-weight: 520; font-size: 1em; padding: 0 0.7em; min-height: 40px; }
+#mixer .top { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; }
+#mixer .top button { background: #d9d4c3; color: #14130f; font-weight: 600; font-size: 14px; min-height: 38px; border-radius: 3px; }
+#mixer .top .mute[aria-pressed='false'] { background: #4a3c32; color: #f4ead9; }
+#mixer input { appearance: none; -webkit-appearance: none; width: 100%; height: 38px; margin: 0; background: linear-gradient(#f4ead9, #f4ead9) 0 50% / var(--v) 5px no-repeat, linear-gradient(#59483c, #59483c) 0 50% / 100% 5px no-repeat; cursor: pointer; }
+#mixer input::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; border-radius: 50%; background: #fffdf4; box-shadow: 0 2px 6px #0009; }
+#mixer input::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 50%; background: #fffdf4; box-shadow: 0 2px 6px #0009; }
+#mixer .tabs { display: flex; justify-content: space-between; border-bottom: 1px solid #ffffff22; }
+#mixer .tabs button { padding: 0 0.42em; opacity: 0.66; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+#mixer .tabs [aria-selected='true'] { opacity: 1; border-color: #f4ead9; }
+#mixer .dabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px 2px; min-height: 184px; align-content: start; }
+#mixer .dab { position: relative; display: grid; justify-items: center; gap: 1px; padding: 0; min-height: 90px; font-size: 13.5px; line-height: 1.2; touch-action: none; cursor: ns-resize; outline: none; }
+#mixer button.dab { cursor: pointer; align-content: start; font-weight: 450; }
+#mixer .dab i { width: 70px; height: 70px; transform: scale(calc(var(--size) * var(--beat, 1))); opacity: 0.72; filter: saturate(0.75); transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.1), opacity 0.6s, filter 0.6s; }
+#mixer .dab::before { content: ''; position: absolute; left: 50%; top: 1px; width: 68px; height: 68px; margin-left: -34px; border-radius: 50%; box-shadow: inset 0 0 0 1px #ffffff1c; }
+#mixer .dab.on i, #mixer button.dab i { opacity: 1; filter: none; }
+#mixer .dab.held i, #mixer .dab.on i { transition: transform 0.09s linear, opacity 0.6s, filter 0.6s; }
+#mixer .dab.held::before { box-shadow: inset 0 0 0 2px #ffffff66; }
+#mixer .dab:focus-visible::before, #mixer button.dab.on::before { box-shadow: 0 0 0 2px #fffdf4; }
+#mixer .dab span { opacity: 0.72; }
+#mixer .dab.on span { opacity: 1; font-weight: 560; }
+#mixer .dab b { position: absolute; left: 50%; top: -30px; transform: translateX(-50%); min-width: 40px; text-align: center; padding: 3px 7px; background: #fffdf4; color: #14130f; border-radius: 3px; font-size: 15px; opacity: 0; pointer-events: none; transition: opacity 0.15s; }
+#mixer .dab.held b { opacity: 1; }
+#mixer .line { min-height: 1.35em; font-size: 13.5px; line-height: 1.35; opacity: 0.8; }
+#mixer .ways { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#mixer .ways button { background: #35291f; border-radius: 3px; font-size: 14px; }
+#mixer .ways [aria-pressed='true'] { background: #f4ead9; color: #14130f; }
+#mixer button:focus-visible { outline: 2px solid #fffdf4; outline-offset: 1px; box-shadow: none; }
+#mixer.silent .dabs, #mixer.silent .ways { opacity: 0.45; }
+.mixing #words, .mixing #acts, .mixing #line { visibility: hidden; }
+.tall #mixer { left: 0; right: 0; bottom: 0; width: auto; border-radius: 0; padding: 9px 12px calc(9px + env(safe-area-inset-bottom)); gap: 7px; }
+.tall #mixer .dabs { min-height: 176px; gap: 2px; }
+.tall #mixer .dab { min-height: 86px; }
+@media (min-width: 600px) { .tall #mixer { padding-left: 12vw; padding-right: 12vw; } }
+@media (prefers-reduced-motion: reduce) { #mixer, #mixer .dab i { transition: none; } }

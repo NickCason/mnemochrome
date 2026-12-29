@@ -64,7 +64,7 @@ void main(){
     c*=1.-.30*smoothstep(-.05,.0,d);c+=.9*smoothstep(-.03,-.012,d)*smoothstep(.0,-.012,d)*.6;
     {vec2 N=vec2(textureSize(uFilmA,0)),u=mat2(uLies.x,uLies.y,-uLies.y,uLies.x)*q*uLies.z/N+.5,e=1.2/N;vec4 fa=vec4(0.),fb=vec4(0.);if(max(abs(u.x-.5),abs(u.y-.5))<.49){for(int i=0;i<4;i++){vec2 k=u+.5*e*vec2(i<2?-1.:1.,i==0||i==2?-1.:1.);fa+=textureLod(uFilmA,k,0.)*.25;fb+=textureLod(uFilmB,k,0.)*.25;}
       float h=dot(fa,vec4(1.))+dot(fb,vec4(1.));if(h>.0004){vec2 g=vec2(0.);for(int i=0;i<4;i++){vec2 k=vec2(i<2?-1.:1.,i==0||i==2?-1.:1.);g+=k*(dot(textureLod(uFilmA,u+e*1.6*k,0.),vec4(1.))+dot(textureLod(uFilmB,u+e*1.6*k,0.),vec4(1.)));}g*=mat2(uLies.x,uLies.y,-uLies.y,uLies.x);
-        Coat laid=coat(fa*2.,fb*2.,.45);float hides=laid.hides;Gleam gl=laid.m;vec3 pc=laid.c;vec3 pn=normalize(vec3(n.xy*.8-g*6.,1.));pc=matt(pn,pc,9.,.03);if(gl.face.g+gl.flop.g>.001)pc+=flakes(gl,turn(pn),q,0.);c=mix(c,pc,smoothstep(.0006,.006,h)*hides);}}}
+        Coat laid=coat(fa*2.,fb*2.,.45);float hides=laid.hides;Gleam gl=laid.m;vec3 pc=laid.c;vec3 pn=normalize(vec3(n.xy*.8-g*6.,1.));pc=matt(pn,pc,9.,.03);if(gl.face.g+gl.flop.g>.001)pc+=flakes(gl,turn(pn),q*1.6,0.,vec3(h*2.,h*2.,.8));c=mix(c,pc,smoothstep(.0006,.006,h)*hides);}}}
   }else{
     float r=rod(q.x),t=clamp(q.y/r,-1.,1.),dr=(rod(q.x+.02)-rod(q.x-.02))/.04;vec3 n=normalize(vec3(-dr,t,sqrt(max(1.-t*t,.0))+.02));
     if(q.x<2.62)c=metal(n,vec3(.80,.81,.82),.06);
@@ -101,7 +101,7 @@ void main(){
   {vec2 l=q-CUP;float k=length(l);if(k<1.0){vec2 e=l/max(k,1e-3);
     if(k>.86){float z=(k-.93)/.07;c=metal(normalize(vec3(e*z,sqrt(max(1.-z*z,.05)))),vec3(.90,.905,.915),.03);}
     else{float lvl=.80*uPaint.w,in_=smoothstep(lvl+.012,lvl-.012,k);c=metal(normalize(vec3(-e*1.5,.62)),vec3(.90,.905,.915),.08)*(.35+.5*smoothstep(.3,.86,k));
-      float w=.05*sin(k*9.-uT*3.)*uBend.y;vec3 m=normalize(vec3(-e*(smoothstep(lvl-.10,lvl,k)*.9+w)+.05*uBend.y,1.));vec3 pc=matt(m,uPaint.rgb,3.,.03);if(uFaceP.g+uFlopP.g>.001)pc+=flakes(Gleam(uFaceP,uMidP,uFlopP,uSparkP),turn(m),l,0.);c=mix(c,pc,in_);}
+      float w=.05*sin(k*9.-uT*3.)*uBend.y;vec3 m=normalize(vec3(-e*(smoothstep(lvl-.10,lvl,k)*.9+w)+.05*uBend.y,1.));vec3 pc=matt(m,uPaint.rgb,3.,.03);if(uFaceP.g+uFlopP.g>.001)pc+=flakes(Gleam(uFaceP,uMidP,uFlopP,uSparkP),turn(m),l*2.6+uBend.y*vec2(1.1,.5),0.,vec3(0.,0.,1.));c=mix(c,pc,in_);}
   }else c*=1.-.40*smoothstep(1.35,1.,k);}
   c*=.72+.28*smoothstep(.0,-.08,d);o=lay(c,a,s);
 }`

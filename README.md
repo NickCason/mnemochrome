@@ -21,7 +21,7 @@ It says how far apart the two colors are in *steps*. One step is about the small
 
 Up to four steps is good work. Each board also shows how long you took and how much paint you used, next to what is usual for you, so you can watch yourself get closer, faster and thriftier.
 
-**Sound** opens a panel on which every sound is a dab of paint: tap it to let it in or out, push it up to make it louder, and blend as many as you like. There are blades, paints, tings, rain, a fire and a purring cat, eight whole blends to begin with, and for headphones a way to have the knife move around your head. **Just stir** is for when you do not want to match anything; by itself the knife then goes on for as long as you like to watch and listen.
+**Sound** opens a panel on which every sound is a dab of paint: tap it to let it in or out, push it up to make it louder, and blend as many as you like. There are blades, paints, tings, rain, a fire and a purring cat, eight whole blends to begin with, and for headphones a way to have the knife move around your head. Should there ever be nothing to hear, **No sound?** starts it anew, and from then on it also plays on an iPhone or iPad that is set to silent. **Just stir** is for when you do not want to match anything; by itself the knife then goes on for as long as you like to watch and listen.
 
 Then change the light over the finished board: daylight, a lamp, an office tube, a candle. A match by day is only a match by day. Two paints can look the same in one light and come apart in the next, if they were mixed from different tubes. **On real things** puts both colors on a toy car, a guitar, a mug and a wall, with a line between them that you can drag.
 
@@ -36,6 +36,8 @@ The paint is worked out on the graphics card, on a grid of a tenth of a millimet
 The table, the glass and everything else that lies there were built in 3D and taken by a path tracer, each of the four lights by itself ([tools/studio](tools/studio)). The game adds them up, colors them, and moves the leaves in front of the sun. The real things were taken twice in every light, once painted black and once white; every color lies on the straight line between the two, so whatever you mix can be put in, along with the glow it throws on the table.
 
 What you hear are recordings, cut into grains of a tenth of a second and put together again while you play, by how fast the blade goes and how much paint lies under it ([tools/sounds](tools/sounds)).
+
+On iPhones and iPads the sound of a web app stops now and then without saying so, most of all in one that lies on the Home Screen. [src/sound/keeper.js](src/sound/keeper.js) watches whether its clock still runs, starts it again, and makes it anew if that does not help. It needs no other file and can be used in any web app.
 
 ## Where things come from
 

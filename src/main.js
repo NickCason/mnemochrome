@@ -1,6 +1,6 @@
 // The game. One looks at a color on the back of the palette, turns it over, and mixes it back from memory; loads the airbrush, sprays the bare half of a board, and pulls the paper off the other half. Is there a seam?
 import { KINDS, Pulse, carefully, context, compiled } from './gl/gl.js'
-import { Entry, enough, named, told, way, without } from './gl/diary.js'
+import { Entry, Pace, enough, named, told, way, without } from './gl/diary.js'
 import { Glass, KNIFE, SCRAPER, BROOM } from './paint/glass.js'
 import { Table } from './render/table.js'
 import { Card, CARD } from './render/card.js'
@@ -16,6 +16,7 @@ import { Sound } from './sound.js'
 import { CUT, EVEN } from './game/kit.js'
 import { Blend, GROUPS } from './game/mixer.js'
 import { Loose, SETS } from './game/loose.js'
+import { Soon } from './game/soon.js'
 
 let canvas = document.getElementById('gl')
 const $ = (id) => document.getElementById(id), { min, max, hypot, sin, cos, exp, abs, sqrt, PI } = Math, ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t))
@@ -41,7 +42,7 @@ const shade = (parts) => { const l = look(parts); return hex(seen(l)[1]) } // a 
 
 class App {
   constructor(gl, P) {
-    Object.assign(this, { gl, t: 0, s: 0, scale: 1, state: '', lean: [0, 0], to: [0, 0], cam: null, flip: 0, tubes: [], done: [], brush: { x: 14, y: 9, a: 0.5, lift: 1, press: 0, full: 0, sway: 0, on: 0 }, target: null, mine: null, looks: 0, ring: { x: 0, y: 0, r: 1.5, on: 0 }, light: 'day', lit: null, hover: null, noted: null, dawn: 1, shone: '', place: 'palette', sel: -1, small: '', finger: false, dragged: false, rush: 0, spent: 0, clock: 0, pair: ['day', 'day'], blend: new Blend(kept.sound), sound: new Sound(`${import.meta.env?.BASE_URL || '/'}kit.mp3?${CUT}`, (part) => this.blend.of(part)) }); this.sound.v = (this.blend.v / 50) ** 2; if (kept.mute) this.sound.mute(true)
+    Object.assign(this, { gl, t: 0, s: 0, scale: 1, state: '', lean: [0, 0], to: [0, 0], cam: null, flip: 0, tubes: [], done: [], brush: { x: 14, y: 9, a: 0.5, lift: 1, press: 0, full: 0, sway: 0, on: 0 }, target: null, mine: null, looks: 0, ring: { x: 0, y: 0, r: 1.5, on: 0 }, light: 'day', lit: null, hover: null, noted: null, dawn: 1, shone: '', place: 'palette', sel: -1, small: '', finger: false, dragged: false, rush: 0, spent: 0, clock: 0, pair: ['day', 'day'], blend: new Blend(kept.sound), sound: new Sound(`${import.meta.env?.BASE_URL || '/'}kit.mp3?${CUT}`, (part) => this.blend.of(part), { aloud: !!kept.aloud, tell: () => this.labels() }), soon: new Soon((name, e) => this.trouble(name, e)), odd: '' }); this.sound.v = (this.blend.v / 50) ** 2; if (kept.mute) this.sound.mute(true)
     const small = min(innerWidth, innerHeight) < 600; this.glass = new Glass(gl, P.glass, 10.4, gentle > 1 ? 50 : small ? 75 : 100, 1.3, no); this.table = new Table(gl, canvas, P.table); this.card = new Card(gl, P.card); this.things = new Things(gl); this.knife = new Knife(this.glass)
     this.hands(); addEventListener('resize', () => (this.w = 0)); this.layout(); this.title()
   }
@@ -98,8 +99,8 @@ class App {
   onBoard([x, y]) { const { a } = this.cardAt, u = x - this.cardAt.x, v = y - this.cardAt.y; return [u * cos(a) + v * sin(a), -u * sin(a) + v * cos(a)] }
   // ---------------------------------------------------------------- what is said, and what can be done
   say(big, small = '', acts = []) {
-    const W = $('words'); $('lights').hidden = true; const same = $('big').textContent === big && this.small === small && !W.className; clearTimeout(this.saying); $('mix').hidden = $('picks').hidden = true; if (this.state !== 'title') $('tally').hidden = true; if (!same) W.className = 'gone'
-    if (!same) this.saying = setTimeout(() => { $('big').textContent = big; this.small = small; this.hint(); W.className = ''; this.put() }, still || !$('big').textContent ? 0 : 200)
+    const W = $('words'); $('lights').hidden = true; const same = $('big').textContent === big && this.small === small && !W.className; this.soon.not('words'); $('mix').hidden = $('picks').hidden = true; if (this.state !== 'title') $('tally').hidden = true; if (!same) W.className = 'gone'
+    if (!same) this.soon.in('words', still || !$('big').textContent ? 0 : 200, () => { $('big').textContent = big; this.small = small; this.hint(); W.className = ''; this.put() })
     const A = $('acts'); A.replaceChildren(...acts.map(([label, f, kind = '']) => { const b = document.createElement('button'); { const p = PICTURE[label], t = SHORT[label] || label; if (p) b.innerHTML = p + `<span>${t}</span>`; else b.textContent = t; b.setAttribute('aria-label', label); b.className = kind + (p ? ' pic' : '') } b.onclick = () => { b.blur(); this.sound.hit('switch', 0.13, { rate: 1.9, lp: 3800, long: 0.05 }); f.call(this) }; return b })); this.acts = Object.fromEntries(acts.map(([l], i) => [l, A.children[i]]))
   }
   go(state) { this.state = state; this.s = 0; document.body.dataset.state = state }
@@ -188,18 +189,20 @@ class App {
   }
   seam() {
     const d = (this.result = apart(this.target, this.mine, this.pair[0])), v = verdict(d), board = [this.daily ? -1 : this.ultra ? -2 : kept.n, +d.all.toFixed(2), this.looks + 1, shade(this.target), shade(this.mine), Math.round(this.clock), +this.spent.toFixed(2)]; this.go('seam'); this.say('', '')
-    this.count = tally(board, kept.seams); kept.seams.push(board); kept.seams = kept.seams.slice(-300); if (this.daily) kept.today = [day(), board[1]]; else if (this.ultra) kept.u = (kept.u || 0) + 1; else kept.n++; keep(); setTimeout(() => { if (this.state !== 'seam') return; this.sound.seam(d.all); if (this.count.best) this.sound.better(1.5) }, still ? 50 : 900)
-    clearTimeout(this.telling); this.telling = setTimeout(() => { if (this.state !== 'seam') return; this.told = [v.head, [v.steps.replace(/\.$/, this.now.lights ? ` ${LIGHTS[this.pair[0]].said}.` : '.'), v.say, this.first ? 'One step is the smallest difference an eye can see.' : '', this.count.said, this.looks ? `You looked ${this.looks + 1} times.` : 'From a single look.'].filter(Boolean).join(' ')]; this.say(...this.told, this.after()); setTimeout(() => this.recipes(), 230) }, still ? 200 : 1500)
+    this.count = tally(board, kept.seams); kept.seams.push(board); kept.seams = kept.seams.slice(-300); if (this.daily) kept.today = [day(), board[1]]; else if (this.ultra) kept.u = (kept.u || 0) + 1; else kept.n++; keep(); this.told = [v.head, [v.steps.replace(/\.$/, this.now.lights ? ` ${LIGHTS[this.pair[0]].said}.` : '.'), v.say, this.first ? 'One step is the smallest difference an eye can see.' : '', this.count.said, this.looks ? `You looked ${this.looks + 1} times.` : 'From a single look.'].filter(Boolean).join(' ')]
+    this.soon.in('chord', still ? 50 : 900, () => { if (this.state !== 'seam') return; this.sound.seam(d.all); if (this.count.best) this.sound.better(1.5) }); this.soon.in('verdict', still ? 200 : 1500, () => this.tell())
   }
+  /** What has come of it, and how to go on. same: it has been said before. */
+  tell(same = false) { if (this.state !== 'seam') return; this.say(...this.told, this.after()); this.soon.in('recipes', 230, () => this.state === 'seam' && this.recipes(same)) }
   after() { return [['Next color', () => this.round(this.ultra ? 'ultra' : false), 'main'], ...(this.table.room ? [['On real things', this.real]] : []), ['Same one again', this.again]] }
   // ---------------------------------------------------------------- the two colors on real things
   real() { if (!this.told || this.state !== 'seam') return; this.go('things'); this.split = null; this.thing = THINGS[kept.thing] ? kept.thing : 'car'; this.dawn = 0; this.see_(this.thing); this.sound.whoosh(0.5, 0.06) }
   /** Shows one of them. */
   see_(name) {
     if (this.thing !== name || this.split === null) this.dawn = min(this.dawn, 0.12); this.thing = kept.thing = name; keep(); const { room } = this.table, rect = this.things.fit(name, innerWidth, innerHeight, this.top); this.split = rect[0] + rect[2] * THINGS[name].at[0]; this.things.keep(name); this.things.has(name, this.light, room); if (!touch) for (const l of Object.keys(LIGHTS)) this.things.has(name, l, room)
-    this.say(THINGS[name].on, 'Drag the line: left of it is the color you were after, right of it is yours.', [['Next color', () => this.round(this.ultra ? 'ultra' : false), 'main'], ['Back to the board', this.board]]); setTimeout(() => { if (this.state !== 'things') return; $('lights').hidden = $('picks').hidden = false; for (const b of $('picks').children) b.setAttribute('aria-pressed', b.dataset.thing === name) }, 230)
+    this.say(THINGS[name].on, 'Drag the line: left of it is the color you were after, right of it is yours.', [['Next color', () => this.round(this.ultra ? 'ultra' : false), 'main'], ['Back to the board', this.board]]); this.soon.in('recipes', 230, () => { if (this.state !== 'things') return; $('lights').hidden = $('picks').hidden = false; for (const b of $('picks').children) b.setAttribute('aria-pressed', b.dataset.thing === name) })
   }
-  board() { this.go('seam'); this.s = 99; this.dawn = 0.1; this.say(...this.told, this.after()); setTimeout(() => this.state === 'seam' && this.recipes(true), 230) }
+  board() { this.go('seam'); this.s = 99; this.dawn = 0.1; this.tell(true) }
   /** Where a picture begins on a phone: under the words. */
   get top() { return this.wide ? 0 : 2.75 * this.unit }
   again() { if (this.ultra) kept.u = max(0, kept.u - 1); else if (!this.daily) kept.n = max(0, kept.n - 1); keep(); this.round(this.ultra ? 'ultra' : this.daily) }
@@ -210,7 +213,7 @@ class App {
   /** Switches the light over the finished board. What the two colors look like in it is worked out anew from all their bands, so a match can hold there or come apart. */
   shine(to, still_ = false) {
     if (this.light !== to) { this.lit = { from: this.light, to, t: 0 }; if (still_) this.sound.light(to) } this.light = to; document.body.dataset.light = to; for (const b of $('lights').children) b.setAttribute('aria-pressed', b.dataset.light === to); if (still_) return
-    this.sound.light(to); if (this.state !== 'seam') return; const n = apartIn(to, this.target, this.mine), day = this.result.all, w = to === this.pair[0] ? null : lit(LIGHTS[to].said, day, n, LIGHTS[this.pair[0]].said); $('big').textContent = w ? w.head : this.told[0]; $('small').textContent = w ? w.small : this.told[1]; clearTimeout(this.ring_); this.ring_ = setTimeout(() => this.state === 'seam' && this.sound.seam(n), to === 'tube' ? 1250 : 750)
+    this.sound.light(to); if (this.state !== 'seam') return; const n = apartIn(to, this.target, this.mine), day = this.result.all, w = to === this.pair[0] ? null : lit(LIGHTS[to].said, day, n, LIGHTS[this.pair[0]].said); $('big').textContent = w ? w.head : this.told[0]; $('small').textContent = w ? w.small : this.told[1]; this.soon.in('chord', to === 'tube' ? 1250 : 750, () => this.state === 'seam' && this.sound.seam(n))
   }
   shining(dt) {
     const k = this.lit, { table: T } = this, room = T.room; let lights = null; this.dawn = min(1, this.dawn + dt / (still ? 0.01 : 1.4)); if (k && !(k.t === 0 && room && !(this.state === 'things' ? this.things.has(this.thing, k.to, room) : room.has(this.place || 'palette', k.to)) && (k.wait = (k.wait || 0) + dt) < 4)) k.t = min(1, k.t + dt / (still ? 0.01 : LASTS[k.to]))
@@ -219,8 +222,12 @@ class App {
   }
   // ---------------------------------------------------------------- the sound panel
   /** It is only sent for when somebody opens it. */
-  async mixer(on) { if (on && !this.panel) { const { Panel } = await import('./ui/mixer.js'), g = this, s = { get muted() { return !!kept.mute }, mute: (m) => g.silence(m) }; this.kept = kept; this.panel ||= new Panel(this, s, keep) } this.panel?.show(on) }
-  silence(m) { kept.mute = m; this.sound.mute(m); this.told(); keep(); this.panel?.told() }
+  async mixer(on) { if (on && !this.panel) { const { Panel } = await import('./ui/mixer.js'), g = this, s = { get muted() { return !!kept.mute }, mute: (m) => g.silence(m), get aloud() { return !!kept.aloud }, loudly: (on) => g.aloud(on) }; this.kept = kept; this.panel ||= new Panel(this, s, keep) } this.panel?.show(on) }
+  silence(m) { kept.mute = m; this.sound.mute(m); this.labels(); keep(); this.panel?.told() }
+  /** Should the sound have stopped, the button says so, and the touch on it is what brings it back. */
+  labels() { const S = $('snd'), stopped = !kept.mute && ['stopped', 'refused'].includes(this.sound.keeper.state), t = kept.mute ? 'Sound is off' : stopped ? 'Sound stopped' : 'Sound'; if (S.textContent !== t) S.textContent = t }
+  /** Also when the device is set to silent, or not. */
+  aloud(on) { kept.aloud = on ? 1 : undefined; keep(); this.sound.keeper.loudly(on) }
   /** So many points at the bottom are covered by it. Held upright, the glass moves up until one sees all of it, so that one can stir while one mixes. */
   covered(points) { this.sheet = points; if (this.wide) return; const from = { ...this.cam }; this.w = 0; this.layout(); this.cam = from; this.trip = { from, t: 0 } }
   /** How one of the things sounds that are not at hand just now. */
@@ -238,9 +245,8 @@ class App {
       else if (this.hot()) { if (knife.down) for (const c of e.getCoalescedEvents?.() || []) knife.want = this.view(c); knife.want = p }
       if (!touch) canvas.style.cursor = this.cursor(p)
     })
-    for (const k of ['pointerdown', 'pointerup', 'touchend']) addEventListener(k, () => this.sound.wake(), true); addEventListener('keydown', () => this.sound.wake(), true); document.addEventListener('visibilitychange', () => { const c = this.sound.c; if (c) document.hidden ? c.suspend() : c.resume() })
-    const S = $('snd'); this.told = () => (S.textContent = kept.mute ? 'Sound is off' : 'Sound'); this.told(); S.setAttribute('aria-expanded', false); S.onclick = () => { S.blur(); this.mixer(true) }
-    for (const k of ['pointerdown', 'pointermove', 'keydown']) addEventListener(k, () => (this.calm = 0), true)
+    const S = $('snd'); this.labels(); S.setAttribute('aria-expanded', false); S.onclick = () => { S.blur(); this.mixer(true) }
+    for (const k of ['pointerdown', 'pointermove', 'keydown']) addEventListener(k, () => (this.calm = 0), true); for (const k of ['pointerdown', 'pointerup', 'keydown']) addEventListener(k, () => this.soon.look(), true)
     canvas.addEventListener('pointerdown', (e) => {
       this.hands_ = true; this.alone?.pause(); this.idle = 0
       const p = this.view(e); this.last = p; this.finger = e.pointerType === 'touch'; try { canvas.setPointerCapture(e.pointerId) } catch {}
@@ -284,7 +290,7 @@ class App {
   cursor(p) { return this.state === 'spray' || this.state === 'pick' ? 'none' : this.state === 'peel' ? (this.pull ? 'grabbing' : 'grab') : !this.hot() ? 'default' : this.inHand ? 'none' : this.tube ? 'grabbing' : this.under(p) || this.aims(p) ? 'grab' : max(abs(p[0]), abs(p[1])) < 5.9 ? 'none' : 'default' }
   // ---------------------------------------------------------------- what one hears
   hear(dt) {
-    const { sound: S, blend: X, knife: k, card, glass: g } = this; X.step(dt); if (!S.c) return; if (X.more) S.more(); if (X.around !== S.around) S.head(X.around); const W = (this.cam.z * this.w) / this.h, pan = (x) => max(-0.7, min(0.7, ((x - this.cam.x) / W) * 1.3)), go_ = this.t * 2.1
+    const { sound: S, blend: X, knife: k, card, glass: g } = this; X.step(dt); if (X.more) S.wants = true; if (!S.whole) S.load(); if (!S.ready) return; if (X.around !== S.around) S.head(X.around); const W = (this.cam.z * this.w) / this.h, pan = (x) => max(-0.7, min(0.7, ((x - this.cam.x) / W) * 1.3)), go_ = this.t * 2.1
     // nobody stirs, but somebody is mixing sounds: then a hand goes round that is not there, or one would hear nothing of it
     const G = !k.down && this.ghost?.until > this.t ? this.ghost.of : '', at = G ? [3.4 * cos(go_), 3.2 * sin(go_ * 0.93)] : k.at, v = k.down ? k.speed : ['blade', 'paint', 'all'].includes(G) ? 14 + 9 * sin(go_ * 1.7) : 0, sc = k.tool.name === 'scraper', on = !!G || (at && max(abs(at[0]), abs(at[1])) < g.rim + 0.2), p = G ? at[0] * 0.12 : at ? pan(at[0]) : 0, go = min(1, v / 45)
     if (k.down && (this.felt = (this.felt || 0) + 1) % 3 === 0) this.depth = g.inside(k.at[0], k.at[1], 0.9).reduce((a, b) => a + b, 0) / 2.5; const wet = G ? { blade: 0.45, all: 0.75 }[G] ?? 0.95 : min(1, (this.depth || 0) / 0.05)                 // how thick the paint lies under the blade
@@ -313,8 +319,17 @@ class App {
     if (X.of('clock') && (this.ticks = (this.ticks || 0) + dt) > 1) { this.ticks %= 1; this.tock = ((this.tock || 0) + 1) % 4; S.hit('tick' + this.tock, X.of('clock') * 0.045 * EVEN.tick, { pan: 0.45, wet: 0.9 }) }
   }
   // ---------------------------------------------------------------- one moment
+  /** Something has gone wrong that must not stop the game: it is written down once, and told to whoever is looking for faults. */
+  trouble(where, e) { if (this.odd) return; this.odd = `${where}: ${e?.message || e}`.slice(0, 120); globalThis.reportError?.(e) }
+  /** How it fares on this very device, for whoever has to find a fault there with nothing but a photo of the screen. */
+  fared() { const { log, pace, soon, odd, sound: S } = this; return [`${innerWidth} by ${innerHeight} at ${devicePixelRatio}, ${system()}${navigator.standalone || matchMedia('(display-mode: standalone)').matches ? ', on the Home Screen' : ''}`, `sound ${S.keeper.told}${S.kit ? '' : ', no recordings'}${S.odd ? ', ' + S.odd : ''}`, pace?.told, `words ${soon.late} ms late, pictures stopped ${log?.e.halts || 0} times`, odd, told()[0]].filter(Boolean) }
+  /** Nobody is ever left without a way to go on: where the game waits for somebody, there has to be a button. */
+  stranded(dt) {
+    const waits = ['title', 'look', 'mix', 'pick', 'seam', 'things'].includes(this.state) && !$('acts').firstChild; this.lone = waits ? (this.lone || 0) + (this.passed || dt) : 0; if (this.lone < 4) return
+    this.lone = 0; this.odd ||= `no button in ${this.state}`; if (this.state === 'seam' && Array.isArray(this.told)) this.tell(); else this.title()
+  }
   frame(dt) {
-    this.layout(); this.t += dt; this.s += dt; const { knife, table, glass, card, brush: b, cam } = this
+    this.layout(); this.t += dt; this.s += dt; this.soon.look(); this.stranded(dt); const { knife, table, glass, card, brush: b, cam } = this
     if (this.demo) this.play()
     if (this.alone) { if (this.hands_ || this.inHand) this.idle = 0; else if ((this.idle += dt) > 2.2 || this.alone.now) this.alone.step(dt); this.calm = (this.calm || 0) + dt } { const c = !!this.alone && this.calm > 6 && !this.panel?.open; if (c !== this.calm_) { this.calm_ = c; document.body.classList.toggle('calm', c) } }
     if (this.stirs !== undefined) { const a = (this.stirs += dt * 6.5), r = 0.55 + 1.85 * abs(sin(a * 0.137)), p = [r * cos(a), r * sin(a)]; if (!knife.down) knife.put(p, this.scrape ? SCRAPER : KNIFE); else knife.want = p }                 // for hands without a mouse: as long as the key is held, it stirs
@@ -329,7 +344,7 @@ class App {
     for (const t of this.tubes) { const v = t.step(dt); if (v && this.state === 'mix') (this.done.push({ t, v }), (this.spent += v)) }
     { const o = this.last && !this.tube && !this.inHand && this.hot() ? this.under(this.last) || null : null; this.aim = !!(this.last && this.hot() && !this.tube && !this.inHand && this.aims(this.last)); if (o !== this.hover) { this.hover = o; if (this.box) this.hint() } if (this.noted && this.t > this.noted.until) { this.noted = null; this.hint() } }
     if (!touch && this.inHand) { const t = this.inHand, c = t.jobs.length && !t.pressed ? 'crosshair' : 'none'; if (canvas.style.cursor !== c) canvas.style.cursor = c }                 // busy somewhere else, it cannot show where the hand is
-    knife.step(dt); glass.settle(this.t); this.hear(dt)
+    knife.step(dt); glass.settle(this.t); try { this.hear(dt) } catch (e) { this.trouble('hear', e) }
     if (b.on) { const w = b.want || [b.x, b.y], e = 1 - exp(-dt * (this.mist ? 26 : 9)), dx = (w[0] - b.x) * e; b.x += dx; b.y += (w[1] - b.y) * e; b.sway += (max(-1, min(1, dx * 6)) - b.sway) * 0.1; b.lift += ((this.mist ? 0.55 : 0.8) - b.lift) * e }
     const sweep = this.state === 'seam' && !still ? 0.75 * sin(min(this.s, 7) * 1.5) * (1 - ease((this.s - 4) / 3)) : 0; for (const i of [0, 1]) this.lean[i] += (this.to[i] * 0.5 + 0.1 * sin(this.t * (0.23 + 0.11 * i)) + (i ? 0.3 : 1) * sweep - this.lean[i]) * (1 - exp(-dt * 3.5)); table.lean = [this.lean[0], -this.lean[1]]
     const W = (cam.z * this.w) / this.h; table.view = [cam.x, cam.y, W, cam.z]; table.flip = this.flip; table.places = [...(cam.x - W / 2 < 26 ? ['palette'] : []), ...(cam.x + W / 2 > 22 ? ['board'] : [])]
@@ -379,13 +394,16 @@ async function graphics() {
 /** The browser has taken the graphics away. Once more from the beginning. With less, if it happened in the middle of the game; just as before, if the page lay in the background or has only just come back from there, because that is where tablets take it from everybody. The plain table only when it keeps happening soon after the start. */
 function again() {
   const away = left(); note(away ? { boot: 0 } : { level: max(lean.level, min(performance.now() < 180e3 ? 2 : 1, lean.level + 1)), at: Date.now(), boot: 0 })
-  try { if (window.app && !['title', 'clear', 'seam', 'things'].includes(app.state)) sessionStorage.setItem('mnemochrome.torn', 1) } catch {} setTimeout(() => location.reload(), 900)
+  leave(1)
 }
+/** From the beginning. why: 1, the graphics were taken away; 2, the game itself has stumbled. It is a timer that does it, or the next touch. */
+function leave(why) { try { if (window.app && !['title', 'clear', 'seam', 'things'].includes(app.state)) sessionStorage.setItem('mnemochrome.torn', why) } catch {} const go = () => location.reload(); setTimeout(go, 900); addEventListener('pointerup', go, { once: true }) }
 /** A color was being mixed when that happened: whoever comes back to the title reads why. */
-const torn = () => { try { const t = sessionStorage.getItem('mnemochrome.torn'); sessionStorage.removeItem('mnemochrome.torn'); return t && 'The browser took the graphics away for a moment. This color starts over.' } catch { return '' } }
+const torn = () => { try { const t = sessionStorage.getItem('mnemochrome.torn'); sessionStorage.removeItem('mnemochrome.torn'); return t && (t === '2' ? 'Something went wrong for a moment. This color starts over.' : 'The browser took the graphics away for a moment. This color starts over.') } catch { return '' } }
 /** No graphics to be had. An installed game has no button for loading a page again, so here is one; and whoever goes away to close something and comes back finds it trying again by itself. */
+const system = () => /(?:Version|Firefox|Chrome)\/([\d.]+)/.exec(navigator.userAgent)?.[1] || /OS (\d+[_.]\d+)/.exec(navigator.userAgent)?.[1].replace('_', '.') || 'unknown'
 function refused() {
-  const nr = /OS (\d+[_.]\d+)/.exec(navigator.userAgent)?.[1].replace('_', '.') || /(?:Version|Firefox|Chrome)\/([\d.]+)/.exec(navigator.userAgent)?.[1] || 'unknown', b = Object.assign(document.createElement('button'), { className: 'main', textContent: 'Try again', onclick: () => location.reload() })
+  const nr = system(), b = Object.assign(document.createElement('button'), { className: 'main', textContent: 'Try again', onclick: () => location.reload() })
   note({ boot: 0 })
   // some have none at all, and no amount of trying again changes that; and on an iPad or iPhone dead graphics only come back when the app is really closed
   const small = /iP(ad|hone|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), at = `(WebGL 2, ${innerWidth} by ${innerHeight}, ${nr}${why ? ', ' + why.slice(0, 90) : ''})`
@@ -405,6 +423,18 @@ async function start() {
   const pulse = new Pulse(gl); if (!pulse.alive) return stop('silent') // stopped without a word, while everything was being set up
   const care = gentle && carefully(gl, pulse, (name, ms, ok) => { if (over) return; log.step(name, ms); if (!ok) stop('silent') })
   for (const [on, k] of [[window, 'pagehide'], [document, 'visibilitychange']]) on.addEventListener(k, () => { if (k === 'pagehide' || document.hidden) log.done('away'); else if (!over) log.e.end = '' })
-  clearTimeout(wait); $('acts').textContent = ''; const app = (window.app = new App(gl, P)); setTimeout(() => note({ boot: 0 }), 20000); if (there) app.furnish(room); else { document.body.classList.remove('room'); document.body.classList.add('plain'); if (lean.level < 2) app.late = room } /* on a slow line it grows light with one of the next colors */ let last = performance.now(); const loop = (t) => { requestAnimationFrame(loop); const dt = min(0.05, (t - last) / 1000); app.passed = min(1, (t - last) / 1000); last = t; if (over) return; if (!care && !pulse.beats(t)) return stop('silent'); if (care && log.e.t < 60) care.look('showing'); if (over) return; if (dt > 0) { app.frame(dt); if (care && log.e.t < 60) log.color(care.middle()); log.e.held = Math.round((gl.held || 0) / 1e6); log.picture(); if (care && log.e.t > 60) care.relax(10); const { weighed, weight, all } = app.glass; if (weighed !== log.seen) { log.seen = weighed; const [is, was] = [weight, all].map((l) => l.reduce((a, b) => a + b, 0)); if (!(is < was * 1.5 + 0.3)) log.e.odd = `${is.toFixed(1)} for ${was.toFixed(1)}` } } }; requestAnimationFrame(loop)
+  clearTimeout(wait); $('acts').textContent = ''; const app = (window.app = new App(gl, P)); setTimeout(() => note({ boot: 0 }), 20000); if (there) app.furnish(room); else { document.body.classList.remove('room'); document.body.classList.add('plain'); if (lean.level < 2) app.late = room } /* on a slow line it grows light with one of the next colors */ 
+  const pace = new Pace(); Object.assign(app, { log, pace }); let last = performance.now(), end = last, asked = 0, bad = 0, hand = 0
+  const loop = (t) => {
+    cancelAnimationFrame(asked); asked = requestAnimationFrame(next); const gap = t - last; if (over || gap <= 0) return void (end = performance.now()); const t0 = performance.now(), dt = min(0.05, gap / 1000); last = t; app.passed = min(1, gap / 1000)
+    if (!care && !pulse.beats(t)) return stop('silent'); if (care && log.e.t < 60) care.look('showing'); if (over) return
+    try { app.frame(dt); bad = 0 } catch (e) { app.trouble('picture', e); if (++bad > 100) { over = true; log.done('stumbled'); return leave(2) } }
+    if (care && log.e.t < 60) log.color(care.middle()); log.e.held = Math.round((gl.held || 0) / 1e6); log.picture(); if (care && log.e.t > 60) care.relax(log.e.t > 180 ? 400 : 10)
+    const { weighed, weight, all } = app.glass; if (weighed !== log.seen) { log.seen = weighed; const [is, was] = [weight, all].map((l) => l.reduce((a, b) => a + b, 0)); if (!(is < was * 1.5 + 0.3)) log.e.odd = `${is.toFixed(1)} for ${was.toFixed(1)}` } pace.add(gap, performance.now() - t0); end = performance.now()
+  }
+  // Should the pictures ever stop coming while somebody is looking, then a timer and every touch start them again; and if that does not help for good, the timer goes on drawing them.
+  const next = (t) => { hand = 0; loop(t) }, again_ = () => { if (over || document.hidden || performance.now() - end < (hand > 2 ? 25 : 900)) return; if (!hand++) log.e.halts = (log.e.halts || 0) + 1; loop(performance.now()); if (hand > 2) setTimeout(again_, 30) }
+  setInterval(again_, 450); addEventListener('pointerdown', again_, true); for (const [on, k] of [[document, 'visibilitychange'], [window, 'pageshow']]) on.addEventListener(k, () => (end = performance.now()))
+  asked = requestAnimationFrame(next)
 }
 start()

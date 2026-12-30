@@ -9,7 +9,8 @@ export const GROUPS = [
 export const SOUNDS = Object.fromEntries(GROUPS.flatMap((g) => Object.entries(g.all).map(([k, [name, dab]]) => [k, { name, dab, group: g.key }])))
 /** Whole mixtures to begin with. The first is how the game sounds when nobody has touched anything. */
 /** How loud all of it is by itself, and how much finer the scale is for what one stirs and for the room than for the tools: these should be soft, and small steps count. */
-const LOUD = 40, FINE = 3.2, REST = { tubes: 50, spray: 50, tape: 50, cloth: 50, flip: 50, notes: 50, buttons: 50 }
+export const LOUD = 40
+const FINE = 3.2, REST = { tubes: 50, spray: 50, tape: 50, cloth: 50, flip: 50, notes: 50, buttons: 50 }
 export const MIXES = {
   house: ['House blend', { pearl: 2, shift: 1 }, { ...REST, light: 67, glide: 48, plate: 42, razor: 16, steel: 19, lotion: 22, cream: 45, butter: 22, foam: 29, paste: 35, slime: 45, slab: 6, clink: 6, tap: 42, spoon: 42, wine: 13, key: 16, fire: 29, clock: 19, sea: 42, cafe: 35 }],
   buttery: ['Buttery', { yellow: 2, white: 1.6 }, { ...REST, butter: 66, cream: 56, glide: 34, spoon: 36, light: 50 }],

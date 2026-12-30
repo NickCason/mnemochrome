@@ -72,7 +72,7 @@ export class Keeper {
     const C = window.AudioContext || window.webkitAudioContext, old = this.c, t = now(); if (old) { old.onstatechange = null; please(() => old.close()) }
     this._note(`new, ${why}`); this._session(); let c; try { c = new C() } catch (e) { this.c = null; this._note(String(e.message || e).slice(0, 60)); return this._say('refused') }
     Object.assign(this, { c, seen: null, moved: t, born: t, next: t + 900, tries: 0, busy: false, asked: this.allowed ? t : 0, fails: this.fails + 1 }); c.onstatechange = () => { if (this.c !== c) return; if (c.state !== 'running') this._note(c.state); this.look() }
-    this._say('starting'); this.build(c); this.start()
+    this._say('starting'); this.build(c); if (this.allowed) this.start()
   }
   /** What kind of sound this is. If nobody says anything, an iPhone takes it for something that is only there by the way: silent when the phone is, and beside other music. */
   _session() {
